@@ -576,12 +576,58 @@ Evidence:
 - `MIGRATION_FROM_PRISMA.md` now names `7.10.1-lossless.1`, which is
   not on npm until the user publishes it.
 
+### [DONE] Tasklet 4b: Close rename and identity test gaps
+
+```
+Run the full CLI Jest and Vitest suites separately and update stale
+identity and release-version expectations. Fix stock-name forms the
+owned-name rename filter cannot match: the upstream eslint
+no-restricted-imports glob and the bundle-size CLI entry path. Check
+upstream bumps of every vendored package.
+```
+
+Evidence and review:
+
+- CLI Jest (282 tests) failed 26, all expected merge outcomes: help
+  text now renders `prisma-lossless <cmd>` through the identity module
+  (`Format`, `Validate`, `Generate --sql`), and generator banners and
+  error footers show the fork's real version instead of upstream's
+  `0.0.0`. Updated with `jest -u`; the diff contains only those two
+  substitutions. CLI Vitest `SubCommand.vitest.ts` `cliVersion`
+  `0.0.0` updated to `7.10.1-lossless.1` (failed at HEAD as well).
+  Full CLI Jest and Vitest now pass (282 and 267).
+- internals `getDmmf.test.ts`/`validate.test.ts` carried a stale
+  `Prisma CLI Version : 7.8.0-lossless.11` footer (7 snapshots);
+  updated to `7.10.1-lossless.1`; 27 passed, 4 skipped.
+  `client-generator-js/tests/generator.test.ts` `7.8.0-lossless.17`
+  is a deliberate fake installed-client fixture and stays.
+- `eslint.config.cjs`: upstream's deep-import guard matched only
+  `@prisma/*/src/*`, so it never fired for fork packages. Now
+  `@prisma-lossless/*/src/*` and `@prisma-lossless/*/src/**`; a probe
+  import of `@prisma-lossless/internals/src/cli/completion-values`
+  is rejected. No shipped source has such an import.
+- `packages/bundle-size/create-gzip-files.ts`: upstream's pnpm 11 fix
+  invokes `node_modules/prisma/build/index.js`; the fork's dependency
+  is `@prisma-lossless/cli`, so the path is now
+  `node_modules/@prisma-lossless/cli/build/index.js` (exists after
+  install).
+- Vendored package bumps upstream: only `@prisma/dev`,
+  `@prisma/studio-core` and `@prisma/engines-version` changed, all
+  handled; `management-api-sdk` (1.12.0) and `streams-local` (0.1.11)
+  are unchanged.
+- Client e2e `_steps.ts` files still call stock `pnpm exec prisma`;
+  HEAD left the e2e suites on stock names, and they are unchanged here.
+
 ### [ ] Tasklet 5: Full validation
 
 ```
 Run repo-root `pnpm build` and `pnpm test`. Record results and any
 upstream-preexisting failures with evidence in this plan.
 ```
+
+Status: PENDING, blocked on user consent (same guard as Tasklet 3b).
+Root `pnpm test` runs migrate and client functional suites that reset
+local test databases through Prisma Migrate.
 
 ## Acceptance Criteria
 

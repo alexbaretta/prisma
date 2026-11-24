@@ -140,9 +140,10 @@ module.exports = [
         {
           patterns: [
             {
-              // The `*-wasm` packages are wasm-pack output published to npm with their
+              // Fork workspace packages are published as `@prisma-lossless/*`. The stock
+              // `@prisma/*-wasm` packages are wasm-pack output published to npm with their
               // `src/` directory intact, so a deep import into those is legitimate.
-              group: ['@prisma/*/src/*', '@prisma/*/src/**', '!@prisma/*-wasm/src/**'],
+              group: ['@prisma-lossless/*/src/*', '@prisma-lossless/*/src/**'],
               message:
                 'Workspace packages publish only their build output, so this path does not exist once the package is installed from npm and the import throws MODULE_NOT_FOUND. Import from the package entry instead, e.g. `@prisma-lossless/internals`.',
             },

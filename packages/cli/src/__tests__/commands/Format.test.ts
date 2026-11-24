@@ -112,7 +112,7 @@ describe('format', () => {
           Validation Error Count: 1
           [Context: validate]
 
-          Prisma CLI Version : 0.0.0"
+          Prisma CLI Version : 7.10.1-lossless.1"
         `)
       })
 
@@ -144,7 +144,7 @@ describe('format', () => {
           Validation Error Count: 1
           [Context: validate]
 
-          Prisma CLI Version : 0.0.0"
+          Prisma CLI Version : 7.10.1-lossless.1"
         `)
       })
 
@@ -176,7 +176,7 @@ describe('format', () => {
           Validation Error Count: 1
           [Context: validate]
 
-          Prisma CLI Version : 0.0.0"
+          Prisma CLI Version : 7.10.1-lossless.1"
         `)
       })
 
@@ -210,7 +210,7 @@ describe('format', () => {
           Validation Error Count: 1
           [Context: validate]
 
-          Prisma CLI Version : 0.0.0"
+          Prisma CLI Version : 7.10.1-lossless.1"
         `)
         await expect(
           Format.new('prisma-lossless').parse(['--schema=prisma/schema'], defaultTestConfig()),
@@ -327,7 +327,7 @@ describe('format', () => {
     ctx.fixture('example-project/prisma-unformatted')
     await expect(
       Format.new('prisma-lossless').parse(['--schema=unformatted.prisma', '--check'], defaultTestConfig()),
-    ).resolves.toMatchInlineSnapshot(`"! There are unformatted files. Run prisma format to format them."`)
+    ).resolves.toMatchInlineSnapshot(`"! There are unformatted files. Run prisma-lossless format to format them."`)
   })
 
   it('should load and check schema located next to a nested config', async () => {
@@ -339,6 +339,6 @@ describe('format', () => {
         defaultTestConfig(),
         configDir,
       ),
-    ).resolves.toMatchInlineSnapshot(`"! There are unformatted files. Run prisma format to format them."`)
+    ).resolves.toMatchInlineSnapshot(`"! There are unformatted files. Run prisma-lossless format to format them."`)
   })
 })
