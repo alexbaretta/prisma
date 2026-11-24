@@ -1,6 +1,6 @@
 {
   "name": "@prisma-lossless/engines-version",
-  "version": "7.8.0-lossless.16",
+  "version": "7.10.1-lossless.1",
   "main": "index.js",
   "types": "index.d.ts",
   "exports": {

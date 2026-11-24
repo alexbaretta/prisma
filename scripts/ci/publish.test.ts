@@ -16,7 +16,7 @@ import {
   shouldUseLocalTestVersion,
 } from './publish'
 
-function packageFixture(name: string, version = '7.8.0-lossless.16'): Package {
+function packageFixture(name: string, version = '7.10.1-lossless.1'): Package {
   return {
     name,
     path: `packages/${name.replace(/^@prisma-lossless\//, '')}/package.json`,
@@ -36,7 +36,7 @@ function packageFixture(name: string, version = '7.8.0-lossless.16'): Package {
   }
 }
 
-function losslessPublicPackageFixtures(version = '7.8.0-lossless.16'): Record<string, Package> {
+function losslessPublicPackageFixtures(version = '7.10.1-lossless.1'): Record<string, Package> {
   return Object.fromEntries(LOSSLESS_PUBLIC_PACKAGE_NAMES.map((name) => [name, packageFixture(name, version)]))
 }
 
@@ -48,7 +48,7 @@ describe('publish test-only version selection', () => {
         '@prisma-lossless/cli': {
           name: '@prisma-lossless/cli',
           path: 'packages/cli/package.json',
-          version: '7.8.0-lossless.16',
+          version: '7.10.1-lossless.1',
           usedBy: [],
           usedByDev: [],
           uses: [],
@@ -56,7 +56,7 @@ describe('publish test-only version selection', () => {
           packageJson: {},
         },
       }),
-    ).toBe('7.8.0-lossless.16')
+    ).toBe('7.10.1-lossless.1')
   })
 
   test('keeps publish and dry-run flows on remote version selection', () => {
@@ -126,7 +126,7 @@ describe('lossless public publish mode', () => {
 
   test('validates source metadata for public npm release packages', () => {
     expect(() =>
-      assertLosslessPublicPackageMetadata(losslessPublicPackageFixtures(), '7.8.0-lossless.16'),
+      assertLosslessPublicPackageMetadata(losslessPublicPackageFixtures(), '7.10.1-lossless.1'),
     ).not.toThrow()
     expect(() =>
       assertLosslessPublicPackageMetadata(
@@ -142,7 +142,7 @@ describe('lossless public publish mode', () => {
             },
           },
         },
-        '7.8.0-lossless.16',
+        '7.10.1-lossless.1',
       ),
     ).not.toThrow()
     expect(() =>
@@ -151,7 +151,7 @@ describe('lossless public publish mode', () => {
           ...losslessPublicPackageFixtures(),
           '@prisma-lossless/client': packageFixture('@prisma-lossless/client', '7.8.0-lossless.10'),
         },
-        '7.8.0-lossless.16',
+        '7.10.1-lossless.1',
       ),
     ).toThrow(/does not record release version/)
     expect(() =>
@@ -168,7 +168,7 @@ describe('lossless public publish mode', () => {
             },
           },
         },
-        '7.8.0-lossless.16',
+        '7.10.1-lossless.1',
       ),
     ).toThrow(/forbidden stock Prisma package identity/)
   })
@@ -188,10 +188,10 @@ describe('lossless public publish mode', () => {
   })
 
   test('promotes every public package to the latest dist tag', () => {
-    expect(getNpmDistTagAddCommands(LOSSLESS_PUBLIC_PACKAGE_NAMES, '7.8.0-lossless.16', 'latest')).toEqual(
+    expect(getNpmDistTagAddCommands(LOSSLESS_PUBLIC_PACKAGE_NAMES, '7.10.1-lossless.1', 'latest')).toEqual(
       LOSSLESS_PUBLIC_PACKAGE_NAMES.map(
         (packageName) =>
-          `npm dist-tag add ${packageName}@7.8.0-lossless.16 latest --registry=https://registry.npmjs.org/`,
+          `npm dist-tag add ${packageName}@7.10.1-lossless.1 latest --registry=https://registry.npmjs.org/`,
       ),
     )
   })
@@ -215,10 +215,10 @@ describe('lossless public publish mode', () => {
           'Error running pnpm publish --no-git-checks --access public --tag lossless in packages/debug:' +
             'npm error code E403\n' +
             'npm error 403 403 Forbidden - PUT https://registry.npmjs.org/@prisma-lossless%2fdebug - ' +
-            'You cannot publish over the previously published versions: 7.8.0-lossless.16',
+            'You cannot publish over the previously published versions: 7.10.1-lossless.1',
         ),
         '@prisma-lossless/debug',
-        '7.8.0-lossless.16',
+        '7.10.1-lossless.1',
       ),
     ).toBe(true)
   })
@@ -228,9 +228,9 @@ describe('lossless public publish mode', () => {
       isAlreadyPublishedPackageError(
         new Error('npm error code ENEEDAUTH\nnpm error need auth This command requires you to be logged in.'),
         '@prisma-lossless/debug',
-        '7.8.0-lossless.16',
+        '7.10.1-lossless.1',
       ),
     ).toBe(false)
-    expect(isAlreadyPublishedPackageError('not an error', '@prisma-lossless/debug', '7.8.0-lossless.16')).toBe(false)
+    expect(isAlreadyPublishedPackageError('not an error', '@prisma-lossless/debug', '7.10.1-lossless.1')).toBe(false)
   })
 })

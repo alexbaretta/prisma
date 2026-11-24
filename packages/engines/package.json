@@ -1,6 +1,6 @@
 {
   "name": "@prisma-lossless/engines",
-  "version": "7.8.0-lossless.16",
+  "version": "7.10.1-lossless.1",
   "description": "This package is intended for Prisma's internal use",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -20,10 +20,10 @@
     "typescript": "5.4.5"
   },
   "dependencies": {
-    "@prisma-lossless/debug": "7.8.0-lossless.16",
-    "@prisma-lossless/engines-version": "7.8.0-lossless.16",
-    "@prisma-lossless/fetch-engine": "7.8.0-lossless.16",
-    "@prisma-lossless/get-platform": "7.8.0-lossless.16"
+    "@prisma-lossless/debug": "7.10.1-lossless.1",
+    "@prisma-lossless/engines-version": "7.10.1-lossless.1",
+    "@prisma-lossless/fetch-engine": "7.10.1-lossless.1",
+    "@prisma-lossless/get-platform": "7.10.1-lossless.1"
   },
   "scripts": {
     "dev": "DEV=true tsx helpers/build.ts",
