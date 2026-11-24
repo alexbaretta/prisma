@@ -32,7 +32,7 @@
     "fs-jetpack": "5.1.0",
     "indent-string": "4.0.0",
     "jest": "29.7.0",
-    "jest-junit": "16.0.0",
+    "jest-junit": "17.0.0",
     "kleur": "4.1.5",
     "log-update": "6.1.0",
     "mariadb": "3.4.5",
@@ -43,7 +43,7 @@
     "pg": "8.14.1",
     "strip-indent": "4.0.0",
     "tempy": "1.0.1",
-    "ts-pattern": "5.6.2",
+    "ts-pattern": "5.9.0",
     "typescript": "5.4.5"
   },
   "peerDependencies": {
@@ -54,11 +54,11 @@
     "@prisma-lossless/config": "7.8.0-lossless.16",
     "@prisma-lossless/debug": "7.8.0-lossless.16",
     "@prisma-lossless/driver-adapter-utils": "7.8.0-lossless.16",
+    "@prisma-lossless/engines-version": "7.8.0-lossless.16",
     "@prisma-lossless/generator": "7.8.0-lossless.16",
     "@prisma-lossless/get-platform": "7.8.0-lossless.16",
     "@prisma-lossless/internals": "7.8.0-lossless.16",
-    "prompts": "2.4.2",
-    "@prisma-lossless/engines-version": "7.8.0-lossless.16"
+    "prompts": "2.4.2"
   },
   "scripts": {
     "dev": "DEV=true tsx helpers/build.ts",

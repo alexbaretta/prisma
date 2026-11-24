@@ -21,9 +21,9 @@
   },
   "dependencies": {
     "@prisma-lossless/debug": "7.8.0-lossless.16",
+    "@prisma-lossless/engines-version": "7.8.0-lossless.16",
     "@prisma-lossless/fetch-engine": "7.8.0-lossless.16",
-    "@prisma-lossless/get-platform": "7.8.0-lossless.16",
-    "@prisma-lossless/engines-version": "7.8.0-lossless.16"
+    "@prisma-lossless/get-platform": "7.8.0-lossless.16"
   },
   "scripts": {
     "dev": "DEV=true tsx helpers/build.ts",

@@ -37,6 +37,9 @@
   "sideEffects": false,
   "dependencies": {
     "@prisma-lossless/driver-adapter-utils": "7.8.0-lossless.16",
-    "mariadb": "3.4.5"
+    "mariadb": "3.5.4"
+  },
+  "devDependencies": {
+    "@prisma-lossless/debug": "7.8.0-lossless.16"
   }
 }

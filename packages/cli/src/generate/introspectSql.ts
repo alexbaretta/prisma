@@ -1,5 +1,5 @@
 import { inferDirectoryConfig, isValidJsIdentifier, type SchemaContext } from '@prisma-lossless/internals'
-import { PrismaConfigWithDatasource } from '@prisma-lossless/internals/src/utils/validatePrismaConfigWithDatasource'
+import { PrismaConfigWithDatasource } from '@prisma-lossless/internals'
 import { introspectSql as migrateIntrospectSql, IntrospectSqlError, IntrospectSqlInput } from '@prisma-lossless/migrate'
 import fs from 'fs/promises'
 import { bold } from 'kleur/colors'

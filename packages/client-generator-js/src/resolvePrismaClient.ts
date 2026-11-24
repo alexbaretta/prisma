@@ -11,13 +11,11 @@ import clientPkg from '../../client/package.json'
 export const debug = Debug('prisma:generator')
 
 const PRISMA_CLI_PACKAGE_NAME = '@prisma-lossless/cli'
-const PRISMA_CLI_BIN_NAME = 'prisma-lossless'
-const PRISMA_GENERATE_COMMAND = `${PRISMA_CLI_BIN_NAME} generate`
 
 /**
  * Resolves the path to the Prisma Client to determine the default output directory.
  */
-export async function resolvePrismaClient(baseDir: string): Promise<string> {
+export async function resolvePrismaClient(baseDir: string, cliCommand: string): Promise<string> {
   const prismaClientDir = await findPrismaClientDir(baseDir)
 
   debug('baseDir', baseDir)
@@ -27,7 +25,7 @@ export async function resolvePrismaClient(baseDir: string): Promise<string> {
       `Could not resolve ${clientPkg.name}.
 Please try to install it with ${bold(
         green(await getPackageCmd(baseDir, 'install', clientPkg.name)),
-      )} and rerun ${bold(await getPackageCmd(baseDir, 'execute', PRISMA_GENERATE_COMMAND))} 🙏.`,
+      )} and rerun ${bold(await getPackageCmd(baseDir, 'execute', `${cliCommand} generate`))} 🙏.`,
     )
   }
 

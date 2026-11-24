@@ -315,7 +315,7 @@ P5 (S7 pnpm)
 
 ## Tasklets
 
-### [ ] Tasklet 1: Merge 7.10.1
+### [DONE] Tasklet 1: Merge 7.10.1
 
 ```
 Run `git merge --no-ff --no-commit 7.10.1` on
@@ -331,6 +331,119 @@ engines-version hash to d1b3f377ca835d73fd50954a5e22128b9ebdd6b8.
 Commit as one merge commit once `pnpm install` (pnpm 11.13.1) and
 repo-root `pnpm build` pass.
 ```
+
+#### Tasklet 1 subproblems (pre-implementation review)
+
+T1-a. Stock bot-token gate in `scripts/ci/publish.ts`.
+
+- Observed: upstream `05ce490140` requires `PRISMABOT_NPM_TOKEN` for
+  any non-dry publish where `prisma` is not skipped; `e92bc46e8f`
+  moves stable `prisma` publishes to the `prev` dist-tag.
+- Violated contract: the fork publishes `@prisma-lossless/*` only and
+  must not require stock Prisma credentials.
+- Owning layer: `scripts/ci/publish.ts`.
+- Solution: keep the fork's publish call (dry-run flag,
+  skip-already-published) and drop the stock-only token gate,
+  `validatePrismaBotNpmToken`, the `run` env override and the `prev`
+  tag mapping.
+- Rejected: setting a dummy `PRISMABOT_NPM_TOKEN` in fork tooling;
+  that hides the contract mismatch.
+- Validation: `scripts/ci/publish.test.ts` passes.
+
+T1-b. CLI update check gated on `identity === 'prisma'`.
+
+- Observed: upstream skips `runCheckpointClientCheck` for any non-stock
+  identity, which would silently disable it for `prisma-lossless`.
+- Owning layer: `packages/cli/src/CLI.ts`.
+- Solution: restore the fork's unconditional check.
+- Rejected: widening the identity type to keep the comparison.
+- Validation: `CLI.test.ts` passes; build typechecks.
+
+T1-c. Fork identity module (D2).
+
+- `cli-distribution-identity.ts` now yields only `prisma-lossless`,
+  `@prisma-lossless/cli` and `@prisma-lossless/cli/config`. The
+  superseded `PRISMA_CLI_BIN_NAME`/`PRISMA_CLI_PACKAGE_NAME` constants
+  in `Bootstrap.ts`, `completion-output.ts` and `resolvePrismaClient.ts`
+  were removed where the identity now supplies them.
+- Rejected: per-call-site string patches.
+- Validation: new `cli-distribution-identity.test.ts` asserts the
+  identity equals `packages/cli/package.json` `name`, sole `bin` key,
+  and `./config` export.
+- Side effect, user-visible: generated config comments now say
+  `npm install --save-dev @prisma-lossless/cli dotenv`. The fork
+  previously printed `prisma-lossless`, which is not a published
+  package.
+
+T1-d. Test call sites pass stock identities.
+
+- 183 `'prisma'` identity literals in CLI tests became
+  `'prisma-lossless'`. prisma7-only cases were converted to assert the
+  fork identity (Bootstrap recovery text, Windows `.cmd` shim,
+  Generate guidance, version-mismatch warning) or deleted where they
+  only exercised the dropped wrapper (Init `prisma7` case,
+  `resolvePathsPlugin` `@prisma/prisma7` cases).
+
+T1-e. Renamed dependency pins.
+
+- The rename normalization turned upstream `workspace:*`,
+  `@prisma/dev` 0.24.17, `@prisma/studio-core` 0.33.0 and
+  `@prisma/engines-version` 8.1.0-1 into `@prisma-lossless/*`
+  specifiers. All `@prisma-lossless/*` dependencies are pinned to the
+  fork release version, matching HEAD's convention.
+
+#### Tasklet 1 post-implementation review and evidence
+
+- Merge: `git merge --no-ff --no-commit 7.10.1`; 51 conflicts
+  resolved. 8 resolved by rename-normalized `git merge-file`; 19
+  `package.json` by taking upstream and restoring fork identity fields
+  and pins; `pnpm-lock.yaml` regenerated from upstream's lockfile with
+  pnpm 11.13.1; `Init.vitest.ts.snap` regenerated with vitest `-u`
+  (diff vs HEAD: only `prisma7.config.ts` per D5 and the
+  `@prisma-lossless/cli` install comment).
+- `serializeRawParameters.ts`: upstream signature, invalid-date
+  validation and TypeError-only retry, plus fork lossless branches
+  (`isLosslessJsonNumber` first, raw JSON objects through
+  `stringifyJsonFieldValue`).
+- `data-mapper.ts`: upstream cross-realm `isDate`/`isUint8Array`
+  helpers; `safeJsonStringify` dropped from the import because the
+  fork serializes JSON through `stringifyJsonFieldValue`.
+- `helpers/compile/build.ts`: fork's one-time output cleaning, then
+  upstream's parallel build with type-emission cache.
+- `tsconfig.build.bundle.json`: upstream `prisma`/`prisma/*` paths;
+  fork `prisma-lossless` alias kept; prisma7 paths dropped.
+- S1 rename sweep: 45 upstream-added or upstream-touched files.
+  Remaining stock fork-owned names only in intentional files
+  (`preinstall.test.ts`, `publish.ts`, `publish.test.ts`,
+  `standard.dockerfile`, `v7-update-engines-version.yml`,
+  `pnpm-workspace.yaml` `minimumReleaseAgeExclude`), plus Markdown and
+  upstream `projects/` docs.
+- S4: `packages/engines-version` `enginesVersion` set to
+  `d1b3f377ca835d73fd50954a5e22128b9ebdd6b8`. Built CLI `--version`
+  reports engines `d1b3f377...` and wasm `8.1.0-1.d1b3f377...`.
+- S7: `.npmrc` deletion accepted; `linkWorkspacePackages: true` added
+  to `pnpm-workspace.yaml`. pnpm 11 purged the pnpm 10
+  `node_modules` tree on first install (`confirmModulesPurge=false`).
+- Lossless codec references in `packages/*/src` unchanged in count vs
+  HEAD (`parseJsonFieldValue` 15, `stringifyJsonFieldValue` 15,
+  `normalizeJsonFieldText` 7, `isLosslessJsonNumber` 18,
+  `LosslessNumber` 60).
+- Validation: `pnpm install --frozen-lockfile` (pnpm 11.13.1) passes;
+  repo-root `pnpm build` passes (44/44); built output contains no
+  stock fork-owned `@prisma/*` import; focused tests pass:
+  client `serializeRawParameters` (14), client-engine-runtime (243),
+  client-runtime-utils (6), config (142), client-generator-js
+  `resolvePrismaClient`, client-generator-registry, root
+  `helpers/compile` and `scripts/ci/publish.test.ts` (34), CLI
+  Init/Bootstrap/postgres/completions vitest, CLI Version,
+  globalLocalVersionMismatch, preinstall, CLI, completion and identity
+  jest suites.
+- Known pre-existing, not caused by this merge (to be handled in
+  Tasklet 5): `SubCommand.vitest.ts` expects `cliVersion` `0.0.0`
+  (HEAD expects the same against fork version `7.8.0-lossless.16`);
+  test-only type errors in `Studio.vitest.ts` (upstream) and
+  `sortModels.test.ts` (unchanged from HEAD), which are outside the
+  build's `tsconfig.build.json` scope.
 
 ### [ ] Tasklet 2: Refresh vendored support packages
 

@@ -602,7 +602,7 @@ new PrismaClient({
         args,
         transaction,
         clientMethod,
-        argsMapper: rawQueryArgsMapper({ clientMethod, activeProvider }),
+        argsMapper: rawQueryArgsMapper({ clientMethod, activeProvider, clientVersion: this._clientVersion }),
         callsite: getCallSite(this._errorFormat),
         dataPath: [],
         middlewareArgsMapper,
@@ -701,7 +701,7 @@ Or read our docs at https://www.prisma.io/docs/concepts/components/prisma-client
         args,
         transaction,
         clientMethod,
-        argsMapper: rawQueryArgsMapper({ clientMethod, activeProvider }),
+        argsMapper: rawQueryArgsMapper({ clientMethod, activeProvider, clientVersion: this._clientVersion }),
         callsite: getCallSite(this._errorFormat),
         dataPath: [],
         middlewareArgsMapper,
@@ -830,9 +830,6 @@ Or read our docs at https://www.prisma.io/docs/concepts/components/prisma-client
         if (activeScope !== itxContext.scopeId) {
           throw new Error('Concurrent nested transactions are not supported')
         }
-
-        // Re-use the underlying transaction in the engine by reusing the same transaction id.
-        options.newTxId = itxContext.txId
       }
       scopeStack.push(scopeId)
 
@@ -842,7 +839,8 @@ Or read our docs at https://www.prisma.io/docs/concepts/components/prisma-client
         maxWait: options?.maxWait ?? this._engineConfig.transactionOptions.maxWait,
         timeout: options?.timeout ?? this._engineConfig.transactionOptions.timeout,
         isolationLevel: options?.isolationLevel ?? this._engineConfig.transactionOptions.isolationLevel,
-        newTxId: options.newTxId,
+        // Re-use the underlying transaction in the engine by reusing the same transaction id.
+        newTxId: isNested ? itxContext.txId : undefined,
       }
       let info: Transaction.InteractiveTransactionInfo<unknown>
       try {
