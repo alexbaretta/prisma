@@ -489,16 +489,59 @@ specifier remains in their dist or manifests.
   an unrewritten copy. `streams-local/dist/README.md` keeps stock names
   as at HEAD; Markdown is excluded from the scan.
 
-### [ ] Tasklet 3: Validate lossless JSON on new runtime
+### [DONE] Tasklet 3a: Lossless unit tests on new runtime
 
 ```
 Add a purified-plan regression test in client-engine-runtime that
 returns a Json column with a >2^53 integer and a high-precision
 decimal token through the single-impure-node path. Add the P3
 serializeRawParameters combined case. Run client-engine-runtime,
-client-runtime-utils, client unit tests and lossless-json functional
-tests on pg, sqlite, mysql.
+client-runtime-utils and client unit tests.
 ```
+
+Evidence:
+
+- New `client-engine-runtime/src/interpreter/
+purified-plan-lossless-json.test.ts` (4 tests): asserts
+  `purifyQueryPlan` purifies both a `unique(dataMap(query))` model plan
+  and a raw `query` plan; the model plan returns the Json column text
+  token-for-token plus exact BigInt and 29-digit Decimal values; the
+  raw plan decodes Json into `LosslessNumber` values that re-stringify
+  to the original text; malformed raw Json text rejects. Mutation
+  check: replacing `parseJsonFieldValue` with `JSON.parse` in
+  `serialize-sql.ts` fails the raw test; restored afterwards.
+- `client/src/__tests__/serializeRawParameters.test.ts` (+3): invalid
+  `Date` next to a `LosslessNumber` raises
+  `PrismaClientValidationError`; a root `BigInt` forcing the slow path
+  keeps LosslessNumber JSON objects lossless; a `BigInt` inside a
+  LosslessNumber JSON object follows the codec contract
+  (`jsonFieldReplacer` stringifies it). Mutation check: removing the
+  root `isLosslessJsonNumber` branch fails the root-parameter test;
+  restored afterwards.
+- Results: client-engine-runtime 247 passed; client-runtime-utils 6
+  passed; client `serializeRawParameters` 17 passed.
+
+### [ ] Tasklet 3b: Lossless functional tests on databases
+
+```
+Run `pnpm --filter @prisma-lossless/client test:functional:code
+--adapter <js_pg|js_better_sqlite3> lossless-json` against the local
+PostgreSQL server (TEST_FUNCTIONAL_POSTGRES_URI=
+postgres://alex@localhost:5432/PRISMA_DB_NAME) and SQLite.
+```
+
+Status: PENDING, blocked on user consent. The functional harness
+resets each per-suite test database through Prisma Migrate, and
+`packages/migrate/src/utils/ai-safety.ts` refuses that reset when it
+detects Claude Code (`CLAUDECODE`) unless
+`PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION` carries the user's
+literal consent. This is a safety control; it must not be bypassed by
+unsetting `CLAUDECODE` or inventing a consent value. Observed:
+js_pg 5 failed / 40 skipped and js_better_sqlite3 3 failed / 42
+skipped, every failure being this guard. The suite matrix
+(`lossless-json/_matrix.ts`) covers PostgreSQL and SQLite only; MySQL
+was listed in error in the original Tasklet 3 and is not part of this
+suite.
 
 ### [ ] Tasklet 4: Mint 7.10.1-lossless.1 identity
 
@@ -522,8 +565,8 @@ upstream-preexisting failures with evidence in this plan.
 - `target-7.10.1-lossless` has `7.10.1` as an ancestor.
 - No non-allowlisted stock `@prisma/*` specifier remains in source,
   manifests, or vendored packages.
-- Lossless JSON functional tests pass on pg, sqlite, and mysql,
-  including the purified-plan path.
+- Lossless JSON functional tests pass on pg and sqlite (the suite's
+  matrix), and the purified-plan path has unit coverage.
 - Repo-root `pnpm build` and `pnpm test` pass.
 - A publish dry run validates the D1 identity.
 

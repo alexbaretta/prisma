@@ -237,4 +237,29 @@ describe('serializeRawParameters', () => {
       expect(json).not.toContain('"value":"9007199254740993"')
     })
   })
+
+  describe('lossless JSON combined with upstream parameter validation', () => {
+    test('an invalid Date next to a LosslessNumber raises a validation error without retrying', () => {
+      expect(() => serialize([new LosslessNumber('9007199254740993'), new Date('invalid')])).toThrow(
+        PrismaClientValidationError,
+      )
+      expect(() => serialize([losslessRawJsonParameter, { createdAt: new Date('invalid') }])).not.toThrow()
+    })
+
+    test('a BigInt that forces the slow path keeps LosslessNumber JSON parameters lossless', () => {
+      const result = serialize([BigInt('321804719213721'), losslessRawJsonParameter, { plain: BigInt(7) }])
+
+      expect(result[0]).toEqual({ prisma__type: 'bigint', prisma__value: '321804719213721' })
+      expect(result[1]).toEqual({ prisma__type: 'json', prisma__value: expect.any(String) })
+      expect(result[1].prisma__value).toContain('"unsafePositive":9007199254740993')
+      expect(result[1].prisma__value).toContain('"preciseDecimal":0.12345678901234567890123456789')
+      expect(result[2]).toEqual({ plain: '7' })
+    })
+
+    test('a BigInt inside a LosslessNumber JSON object follows the JSON field codec and becomes a string', () => {
+      const [parameter] = serialize([{ large: new LosslessNumber('9007199254740993'), id: BigInt(1) }])
+
+      expect(parameter).toEqual({ prisma__type: 'json', prisma__value: '{"large":9007199254740993,"id":"1"}' })
+    })
+  })
 })
