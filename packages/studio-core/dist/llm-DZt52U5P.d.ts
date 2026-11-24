@@ -1,4 +1,4 @@
-declare const STUDIO_LLM_TASKS: readonly ["table-filter", "sql-generation", "sql-visualization"];
+declare const STUDIO_LLM_TASKS: readonly ["table-filter", "query-insights", "sql-generation", "sql-visualization"];
 type StudioLlmTask = (typeof STUDIO_LLM_TASKS)[number];
 declare const STUDIO_LLM_ERROR_CODES: readonly ["cancelled", "not-configured", "output-limit-exceeded", "request-failed"];
 type StudioLlmErrorCode = (typeof STUDIO_LLM_ERROR_CODES)[number];

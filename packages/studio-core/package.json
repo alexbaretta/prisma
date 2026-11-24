@@ -118,26 +118,6 @@
     "./ui/index.css": "./dist/ui/index.css"
   },
   "keywords": [],
-  "author": {
-    "name": "Igal Klebanov",
-    "url": "https://github.com/igalklebanov",
-    "email": "igalklebanov@gmail.com"
-  },
-  "contributors": [
-    {
-      "name": "Igal Klebanov",
-      "url": "https://github.com/igalklebanov",
-      "email": "igalklebanov@gmail.com"
-    },
-    {
-      "name": "Pierre-Antoine Mills",
-      "url": "https://github.com/millsp"
-    },
-    {
-      "name": "Matt Litherland",
-      "url": "https://github.com/uixmat"
-    }
-  ],
   "license": "Apache-2.0",
   "files": [
     "dist",
@@ -153,7 +133,16 @@
   },
   "dependencies": {
     "@radix-ui/react-toggle": "1.1.10",
-    "chart.js": "4.5.1",
+    "@visx/curve": "4.0.1-alpha.0",
+    "@visx/event": "4.0.1-alpha.0",
+    "@visx/grid": "4.0.1-alpha.0",
+    "@visx/group": "4.0.1-alpha.0",
+    "@visx/responsive": "4.0.1-alpha.0",
+    "@visx/scale": "4.0.1-alpha.0",
+    "@visx/shape": "4.0.1-alpha.0",
+    "d3-array": "3.2.4",
+    "d3-shape": "3.2.0",
+    "elkjs": "0.11.1",
     "react": "19.2.0",
     "react-dom": "19.2.0"
   },

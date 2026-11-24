@@ -44,8 +44,16 @@ interface SequenceExecutor extends Executor {
 }
 interface ExecuteOptions {
     abortSignal?: AbortSignal;
+    /**
+     * Schema to use as the default namespace for unqualified identifiers.
+     */
+    schema?: string;
 }
 interface SqlLintDetails {
+    /**
+     * Schema to use as the default namespace for unqualified identifiers.
+     */
+    schema?: string;
     schemaVersion?: string;
     sql: string;
 }
@@ -66,9 +74,44 @@ declare class AbortError extends Error {
 }
 declare function getAbortResult(): [AbortError];
 
+interface StudioQueryInsightPrismaQueryInfo {
+    action: string;
+    isRaw: boolean;
+    model?: string;
+    payload?: Record<string, unknown> | Array<Record<string, unknown>>;
+}
+interface StudioQueryInsightQuery {
+    count: number;
+    duration: number;
+    groupKey?: string | null;
+    id: string;
+    lastSeen: number;
+    maxDurationMs?: number | null;
+    minDurationMs?: number | null;
+    prismaQueryInfo?: StudioQueryInsightPrismaQueryInfo | null;
+    query: string;
+    queryId?: string | null;
+    reads: number;
+    rowsReturned: number;
+    tables: string[];
+}
+interface StudioQueryInsightsSnapshot {
+    generatedAt: number;
+    pollingIntervalMs?: number;
+    queries: StudioQueryInsightQuery[];
+}
+interface StudioQueryInsightsSnapshotRequest {
+    limit?: number;
+    since?: number;
+}
+interface StudioQueryInsights {
+    getSnapshot(request: StudioQueryInsightsSnapshotRequest, options?: ExecuteOptions): Promise<Either<Error, StudioQueryInsightsSnapshot>>;
+}
+
 interface AdapterRequirements {
     executor: Executor;
     noParameters?: boolean;
+    queryInsights?: StudioQueryInsights;
 }
 interface AdapterCapabilities {
     /**
@@ -99,6 +142,13 @@ interface Adapter {
      * Optional adapter feature flags used by the UI.
      */
     readonly capabilities?: Partial<AdapterCapabilities>;
+    /**
+     * Optional live query-insights provider.
+     *
+     * Embedders that can observe SQL execution outside Studio should inject
+     * snapshots here, usually through the Studio BFF bridge.
+     */
+    readonly queryInsights?: StudioQueryInsights;
     /**
      * Introspects the database and returns structured information about the schemas, tables, etc.
      *
@@ -318,6 +368,10 @@ interface AdapterQueryResult {
     query: Query;
 }
 interface AdapterRawDetails {
+    /**
+     * Schema to use as the default namespace for unqualified identifiers.
+     */
+    schema?: string;
     sql: string;
 }
 interface AdapterRawResult {
@@ -334,6 +388,10 @@ interface AdapterSqlSchemaResult {
     version: string;
 }
 interface AdapterSqlLintDetails {
+    /**
+     * Schema to use as the default namespace for unqualified identifiers.
+     */
+    schema?: string;
     schemaVersion?: string;
     sql: string;
 }
@@ -444,4 +502,4 @@ declare function createAdapterError(args: {
     query?: Query<unknown>;
 }): [AdapterError];
 
-export { type SqlLintResult as $, type AdapterIntrospectResult as A, type AdapterUpdateDetails as B, type AdapterUpdateManyDetails as C, type AdapterUpdateManyResult as D, type AdapterUpdateOptions as E, type AdapterUpdateResult as F, type BigIntString as G, type Column as H, type ColumnFilter as I, type DataType as J, type DataTypeGroup as K, type Either as L, type ExecuteOptions as M, type Executor as N, type FilterGroup as O, type FilterOperator as P, type NumericString as Q, type Query as R, type SqlEditorDialect as S, type QueryResult as T, type Schema as U, type SequenceExecutor as V, type SortDirection as W, type SortOrderItem as X, type SqlFilter as Y, type SqlLintDetails as Z, type SqlLintDiagnostic as _, type AdapterSqlSchemaResult as a, type Table as a0, applyInferredRowFilters as a1, createAdapterError as a2, getAbortResult as a3, type BuilderRequirements as a4, AbortError as b, type Adapter as c, type AdapterBaseOptions as d, type AdapterCapabilities as e, type AdapterDeleteDetails as f, type AdapterDeleteOptions as g, type AdapterDeleteResult as h, AdapterError as i, type AdapterInsertDetails as j, type AdapterInsertOptions as k, type AdapterInsertResult as l, type AdapterIntrospectOptions as m, type AdapterQueryDetails as n, type AdapterQueryOptions as o, type AdapterQueryResult as p, type AdapterRawDetails as q, type AdapterRawOptions as r, type AdapterRawResult as s, type AdapterRequirements as t, type AdapterSqlLintDetails as u, type AdapterSqlLintDiagnostic as v, type AdapterSqlLintOptions as w, type AdapterSqlLintResult as x, type AdapterSqlSchemaDetails as y, type AdapterSqlSchemaOptions as z };
+export { type SqlLintResult as $, type AdapterIntrospectResult as A, type AdapterUpdateDetails as B, type AdapterUpdateManyDetails as C, type AdapterUpdateManyResult as D, type AdapterUpdateOptions as E, type AdapterUpdateResult as F, type BigIntString as G, type Column as H, type ColumnFilter as I, type DataType as J, type DataTypeGroup as K, type Either as L, type ExecuteOptions as M, type Executor as N, type FilterGroup as O, type FilterOperator as P, type NumericString as Q, type Query as R, type SqlEditorDialect as S, type QueryResult as T, type Schema as U, type SequenceExecutor as V, type SortDirection as W, type SortOrderItem as X, type SqlFilter as Y, type SqlLintDetails as Z, type SqlLintDiagnostic as _, type AdapterSqlSchemaResult as a, type StudioQueryInsightPrismaQueryInfo as a0, type StudioQueryInsightQuery as a1, type StudioQueryInsights as a2, type StudioQueryInsightsSnapshot as a3, type StudioQueryInsightsSnapshotRequest as a4, type Table as a5, applyInferredRowFilters as a6, createAdapterError as a7, getAbortResult as a8, type BuilderRequirements as a9, AbortError as b, type Adapter as c, type AdapterBaseOptions as d, type AdapterCapabilities as e, type AdapterDeleteDetails as f, type AdapterDeleteOptions as g, type AdapterDeleteResult as h, AdapterError as i, type AdapterInsertDetails as j, type AdapterInsertOptions as k, type AdapterInsertResult as l, type AdapterIntrospectOptions as m, type AdapterQueryDetails as n, type AdapterQueryOptions as o, type AdapterQueryResult as p, type AdapterRawDetails as q, type AdapterRawOptions as r, type AdapterRawResult as s, type AdapterRequirements as t, type AdapterSqlLintDetails as u, type AdapterSqlLintDiagnostic as v, type AdapterSqlLintOptions as w, type AdapterSqlLintResult as x, type AdapterSqlSchemaDetails as y, type AdapterSqlSchemaOptions as z };

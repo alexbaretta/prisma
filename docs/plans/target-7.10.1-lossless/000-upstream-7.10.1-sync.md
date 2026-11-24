@@ -445,7 +445,7 @@ T1-e. Renamed dependency pins.
   `sortModels.test.ts` (unchanged from HEAD), which are outside the
   build's `tsconfig.build.json` scope.
 
-### [ ] Tasklet 2: Refresh vendored support packages
+### [DONE] Tasklet 2: Refresh vendored support packages
 
 ```
 Re-vendor @prisma/dev 0.24.17, @prisma/studio-core 0.33.0 and the
@@ -455,6 +455,39 @@ streams-local version pinned by dev 0.24.17 into the existing
 a test proving no stock @prisma/dev|studio-core|streams-local
 specifier remains in their dist or manifests.
 ```
+
+#### Tasklet 2 review and evidence
+
+- Procedure recovered empirically: applying the fork-owned rename
+  filter (`@prisma/<owned>` to `@prisma-lossless/<owned>`) to the
+  pristine npm tarballs `@prisma/dev@0.24.14` and
+  `@prisma/studio-core@0.27.3` reproduces the vendored trees from
+  `8908e6719e` byte for byte, except `package.json`. The manifest
+  transformation keeps upstream fields, sets the fork name and
+  version, pins renamed owned deps to the fork version, restores fork
+  `bugs`/`homepage`/`repository`, keeps fork-added deps (studio-core
+  `react`/`react-dom`), and drops `devDependencies`, `scripts`,
+  `packageManager`, `pnpm` and `engines.pnpm`.
+- `@prisma/dev@0.24.17`: files are identical to 0.24.14 except the
+  manifest (`find-my-way` 9.7.0, `valibot` 1.4.2). It still pins
+  `@prisma/streams-local@0.1.11`, so streams-local is unchanged.
+- `@prisma/studio-core@0.33.0`: 71-file tree replaces 0.27.3
+  (16 new dist files force-added as in `8908e6719e`, because `dist` is
+  gitignored; files removed upstream are removed). Upstream's new
+  `repository` (`prisma/studio`) is replaced by the fork's.
+- Pre-implementation review: the owning layer is the vendored package
+  source; the rejected alternative is depending on stock
+  `@prisma/studio-core` with a consumer override, which reintroduces
+  the alias trust boundary removed in plan 030.
+- Validation: `pnpm install` and repo-root `pnpm build` pass;
+  `Studio.vitest.ts` and `studio-server.vitest.ts` pass (36);
+  new `scripts/vendored-support-packages.test.ts` (15) asserts fork
+  name and version, pinned `@prisma-lossless/*` deps and no stock
+  fork-owned specifier in shipped non-Markdown files of `dev`,
+  `studio-core`, `streams-local` and `engines-version`. The pristine
+  tarballs contain 38 such stock references, so the scan would fail on
+  an unrewritten copy. `streams-local/dist/README.md` keeps stock names
+  as at HEAD; Markdown is excluded from the scan.
 
 ### [ ] Tasklet 3: Validate lossless JSON on new runtime
 
