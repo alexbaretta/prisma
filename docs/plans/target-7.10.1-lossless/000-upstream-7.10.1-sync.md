@@ -1,0 +1,389 @@
+# Upstream 7.10.1 Sync Plan
+
+Branch: `target-7.10.1-lossless`
+
+Status: APPROVED (2026-11-23). Strategy Option 1 (merge) and all
+tasklets approved by the user's go-ahead to begin implementation.
+
+## Goal
+
+Bring the Prisma Lossless fork (branch `target-7.8.0-lossless`, copied
+to `target-7.10.1-lossless` at `9edeb2f1f3`) up to upstream tag
+`7.10.1` (`97ea359250`). Every textual and semantic conflict between
+the fork delta and the upstream delta must be resolved. The lossless
+JSON contract and the `@prisma-lossless/*` package identity must stay
+intact.
+
+## Topology (measured)
+
+- Merge base: `cda80a4488` (`7.9.0-dev.20`, main, 2026-07-10).
+- Fork delta `cda80a4488..HEAD`: 70 linear commits with no merges.
+  1573 files changed, +69166/-4728. Most of the size comes from
+  vendored `dist` trees (`studio-core`, `dev`, `streams-local`,
+  `management-api-sdk`) and plan docs.
+- Upstream delta `cda80a4488..7.10.1`: 97 commits.
+  415 files changed, +17388/-3533. `7.10.0` is an ancestor of
+  `7.10.1`.
+- Files changed on both sides: 196.
+- Real lossless JSON source surface: about 15 files in
+  `client-runtime-utils`, `client-engine-runtime`, `client/runtime`
+  and the generators (commits `40be27e9a6`, `e2a3131535`,
+  `82d0f6e46b`, `cb40307ce5`, `f98f2e0f42`).
+- Fork rename commit `70665fb1c6` (commit 49 of 70) rewrote every
+  `@prisma/*` import to `@prisma-lossless/*` in 918 source files.
+
+## Textual Conflicts (git merge-tree dry run)
+
+`git merge-tree --write-tree HEAD 7.10.1` reports 51 conflicts:
+50 content conflicts and 1 modify/delete (`.npmrc`, which upstream
+deleted and the fork modified).
+
+After normalizing base and upstream through
+`s#@prisma/#@prisma-lossless/#g` and re-running `git merge-file`:
+
+| Class                 | Count | Files / handling                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Rename-only           | 7     | `neon.test.ts`, `Generate.test.ts`, `introspectSql.ts`, `query-interpreter.ts`, `client-engine-runtime/utils.ts`, `TracingHelper.ts`, `standard.dockerfile`. Take upstream, then apply the rename.                                                                                                                                                                                               |
+| package.json metadata | 19    | Fork name/version/repository vs upstream `prisma/orm` URL, engines and deps bumps. Keep fork identity fields, take upstream deps.                                                                                                                                                                                                                                                                |
+| Regenerate            | 2     | `pnpm-lock.yaml` (17 hunks), `Init.vitest.ts.snap` (18 hunks). Do not hand-merge.                                                                                                                                                                                                                                                                                                                |
+| Source, substantive   | 21    | CLI identity files (`CLI.ts`, `Init.ts`, `Generate.ts`, `Version.ts`, `SubCommand.ts`, `bin.ts`, `Bootstrap.ts`, `bootstrap/completion-output.ts`, `init/ppg-output.ts`, `postgres/link/*`, `nps/survey.ts`), CLI tests, `serializeRawParameters.ts` and its test, `data-mapper.ts`, `resolvePrismaClient.ts`, `scripts/ci/publish.ts`, `helpers/compile/build.ts`, `tsconfig.build.bundle.json` |
+| modify/delete         | 1     | `.npmrc` (see S7).                                                                                                                                                                                                                                                                                                                                                                               |
+| Docs                  | 1     | `AGENTS.md`. The fork replaced it; upstream edited it.                                                                                                                                                                                                                                                                                                                                           |
+
+## Semantic Conflicts (no textual marker)
+
+S1. New stock imports. The dry-run merged tree adds 241
+`file:@prisma/<pkg>` references in 79 files that `HEAD` does not have.
+Examples: the new `packages/migrate/src/commands/*-completion.ts`,
+`packages/cli/src/completions/*`, `skills-offer.ts`,
+`global-local-version-mismatch.ts`, and `packages/prisma7`. The
+rename commit only rewrote files that existed at 7.8.0. A merge and a
+rebase leave this same gap. Externally owned packages stay stock, per
+the `HEAD` allowlist: `prisma-schema-wasm`, `schema-engine-wasm`,
+`query-compiler-wasm`, `extension-*`, `ppg`, `studio-core-licensed`.
+
+S2. CLI distribution identity. Upstream added
+`packages/cli/src/utils/cli-distribution-identity.ts`, which
+hard-codes identities `'prisma' | 'prisma7'` and packages
+`'prisma' | '@prisma/prisma7'`, plus `<pkg>/config`. 23 CLI files use
+it. The fork identity is package `@prisma-lossless/cli`, bin
+`prisma-lossless`, config `@prisma-lossless/cli/config`. Most
+substantive CLI conflicts come from this.
+
+S3. New package `@prisma/prisma7`, a side-by-side Prisma 7 CLI
+wrapper, plus `client/tests/e2e/prisma7-compatibility`. It depends on
+`"prisma": "workspace:*"`, and no workspace package has that name in
+the fork, so `pnpm install` cannot resolve it. Needs a decision (D2).
+
+S4. Engines bump `7.8.0-6.3c6e19…` to `8.1.0-1.d1b3f377…`. The fork's
+vendored `packages/engines-version` hard-codes
+`prisma.enginesVersion = 3c6e192761c0…`. It must become
+`d1b3f377ca83…`, or `fetch-engine` and `engines` download mismatched
+binaries. Query-compiler plan shapes also change, together with
+upstream `perf: purified plans` (`6ed5a1d098`).
+Engines evidence (`~/git/github/prisma-engines`, `3c6e192761c0` to
+`d1b3f377ca83`): 14 commits. The only query-compiler behavior change
+is `9d90ce2c89d`, which stops wrapping single-statement plans in a
+`Transaction` node. The runtime counterpart is `9513c6f6f2` (wrap
+chunked statements). No change touches JSON value encoding, the JSON
+protocol adapter's value handling, or `DataMap` / `Process` semantics.
+Lossless risk from the engines bump is low. Validate it with the
+Tasklet 3 tests.
+
+S10. Versioned config discovery (`05c1b88706`). Automatic discovery
+now prefers `prisma7.config.*` and `.config/prisma7.*`, then falls
+back quietly to `prisma.config.*`. A discovered `prisma7.config.*` is
+authoritative and does not fall through on errors. Both `init` paths
+now generate `prisma7.config.ts`. This applies to the fork's
+`prisma-lossless` CLI regardless of D2, and its config import becomes
+`@prisma-lossless/cli/config` through the identity module. It is a
+user-visible behavior change for fork consumers.
+
+S5. Vendored support packages are stale. Upstream bumps
+`@prisma/dev` 0.24.14 to 0.24.17 and `@prisma/studio-core` 0.27.3 to
+0.33.0. The fork's `@prisma-lossless/{dev,studio-core,streams-local}`
+copies were rewritten by hand in `8908e6719e`, and no script
+regenerates them. `packages/cli/src/Studio.ts` auto-merges upstream
+code written against studio-core 0.33.
+
+S6. Raw parameter serialization. Upstream changed
+`serializeRawParameters(parameters, clientVersion)`, retries the slow
+path only on `TypeError`, and rejects invalid dates. The fork added
+`LosslessNumber` and raw JSON object encoding through
+`stringifyJsonFieldValue`. Both must be combined, and non-`TypeError`
+codec failures must propagate. Upstream's `rawQueryArgsMapper.ts`
+already passes `clientVersion` at every call site.
+
+S7. pnpm 10 to pnpm 11. Upstream moved `.npmrc` settings into
+`pnpm-workspace.yaml` (`allowBuilds`, `shellEmulator`,
+`autoInstallPeers`, `savePrefix`) and deleted `.npmrc`. The fork's
+`.npmrc` adds `link-workspace-packages=true`. Accepting the deletion
+as-is would silently drop that setting. It must move to
+`linkWorkspacePackages: true` in `pnpm-workspace.yaml`. The local
+toolchain must use pnpm 11.13.1.
+
+S8. Silent auto-merges in the fork's lossless code. I reviewed these
+in the dry-run tree:
+
+- `json-protocol.ts`: upstream's Bytes copy fix and the fork's
+  `parseJsonFieldValue` / `normalizeJsonFieldText` both survive.
+  Correct.
+- Purified plans: the pure interpreter path still routes through
+  `serializeSql`, `serializeRawSql`, `applyDataMap` and
+  `processRecords`, the fork's patched read boundaries. No new
+  `JSON.parse` or `JSON.stringify` was added upstream in the runtime or
+  adapters. A regression test is still needed for the purified path,
+  for example a single-impure-node plan returning a `Json` field.
+- Generators (`generator.ts`, `TSClient/common.ts`), `ClientEngine.ts`,
+  `getPrismaClient.ts`: auto-merged and need a diff review.
+
+S9. Release identity. Every package is `7.8.0-lossless.16`, and the
+root scripts `publish-lossless-public*` pin that version. A new
+immutable identity is required (D1).
+
+## Strategy Evaluation
+
+### Option 1: merge `7.10.1` into `target-7.10.1-lossless`
+
+- One resolution pass: 51 files, resolved against the final fork state,
+  where the intent of each file is known.
+- Fork history, including every commit that built or recorded
+  published releases `7.8.0-lossless.1` through `.16`, keeps its SHAs.
+  SHAs cited in `docs/plans/lossless-json/*.md` stay valid.
+- The next upstream sync uses merge base `7.10.1`, so the same cost is
+  not paid again.
+- Cost: one large merge commit. This is mitigated by keeping the merge
+  commit to the textual resolution plus whatever is needed to build,
+  with the larger semantic work in separate tasklets.
+
+### Option 2: rebase `target-7.10.1-lossless` onto `7.10.1`
+
+- Empirical replay in a throwaway worktree: 11 stops with conflicts,
+  51 conflicted-file resolutions. That is a lower bound. The simulation
+  resolved each stop with the fork side, which drops upstream hunks and
+  makes later stops cleaner than a faithful resolution would.
+- The same files are resolved repeatedly. `pnpm-lock.yaml` is touched by
+  10 fork commits; each `package.json` by 7 or 8; `scripts/ci/publish.ts`
+  by 9. CLI files conflict at both `005c5f245d` (rename npm packages)
+  and `70665fb1c6` (rename source packages).
+- Conflicts must be resolved inside intermediate states that were later
+  deleted, such as the private-registry and Verdaccio tooling removed in
+  `f44565ba37`. That work is thrown away.
+- 70 rewritten commits, none built or tested on the new base. Commits
+  like "Release .9 identity" or "Publish public version 16" would claim
+  releases that were never built from those trees. The provenance
+  record becomes false.
+- It does not reduce semantic work: S1 to S9 remain after the rebase,
+  because the rename commit only covers files that existed at 7.8.0.
+- Benefit: a linear series on top of upstream. That helps only if the
+  lossless JSON patch is to be upstreamed, and the series is mostly
+  release churn rather than a clean patch set. A curated extraction of
+  the about five lossless JSON commits would be separate work.
+
+### Recommendation
+
+Use Option 1, merge. Rebase costs at least as many conflict
+resolutions, repeats the work across release-churn commits, falsifies
+release provenance, and removes none of the semantic conflicts that
+dominate the risk.
+
+## Open Decisions (user)
+
+D1. APPROVED. New version identity: `7.10.1-lossless.1`.
+
+D2. APPROVED (drop prisma7, as proposed below; this authorizes
+deleting `packages/prisma7` and
+`packages/client/tests/e2e/prisma7-compatibility`).
+`@prisma/prisma7` (S3). Upstream history:
+
+- `179ba0c56b` adds a thin wrapper package whose `prisma7` bin
+  forwards to `prisma/build/index.js` through a `workspace:*` dependency
+  on `prisma`. It copies no CLI code or engines.
+- `3f13ec60f8` threads an explicit `CliDistributionIdentity` through
+  every CLI-owned output: help, init, completion, version, mismatch,
+  and install guidance. The identity comes from the `argv[1]` stem.
+- `e847c53e2a` and `cf2bc1f4b2` make it publishable as
+  `@prisma/prisma7`.
+- `05c1b88706` gives it a versioned config filename (S10).
+
+Purpose: during the Prisma 8 migration, a project can depend on
+`prisma@8` while running the matching Prisma 7 CLI as `prisma7`
+side by side, without the two binaries or config files colliding.
+
+The fork already has a distinct executable (`prisma-lossless`) and
+package (`@prisma-lossless/cli`), so it coexists with any stock
+`prisma`. Its `preinstall` also rejects projects that declare stock
+Prisma packages. The wrapper adds no capability to the fork, and as
+written it cannot resolve: no `prisma` workspace package exists.
+Proposal: delete `packages/prisma7` and
+`client/tests/e2e/prisma7-compatibility`. Keep upstream's identity
+plumbing, but redefine `cli-distribution-identity.ts` to the single
+fork identity `prisma-lossless` with package `@prisma-lossless/cli`,
+so the 23 call sites keep upstream's shape and future merges stay
+small.
+
+D3. APPROVED. Re-vendor `@prisma/dev@0.24.17`,
+`@prisma/studio-core@0.33.0` and the matching `@prisma/streams-local`,
+using the `8908e6719e` procedure, in Tasklet 2. If the build fails on
+`Studio.ts` against the old vendored studio-core types, this folds
+into Tasklet 1.
+
+D4. APPROVED. Keep the fork `AGENTS.md` and port upstream's
+`AGENTS.md` delta into `PRISMA_AGENTS.md`.
+
+D5. ADOPTED AS PROPOSED under the user's go-ahead (2026-11-23).
+User-visible: `prisma-lossless init` emits `prisma7.config.ts`.
+Reversible on request. The `prisma7.config` filename is a version
+literal in upstream, not derived from `CliDistributionIdentity`, so
+D2's identity redefinition does not change it.
+Versioned config discovery (S10). Proposal: keep
+upstream behavior unchanged, meaning prefer `prisma7.config.*` with a
+quiet fallback to `prisma.config.*`, and have init generate
+`prisma7.config.ts`. This keeps the fork on upstream's v7-line
+contract, and existing fork projects keep working through the
+fallback. Alternative: revert to `prisma.config.*` only, which is a
+permanent fork divergence in about 10 discovery and bootstrap files.
+
+## Pre-Implementation Review
+
+P1 (S1 stock imports)
+
+- Problem: upstream-added files import stock `@prisma/*` workspace
+  packages.
+- Violated contract: fork source names must match release names
+  (`028-rename-source-packages.md`).
+- Owning layer: source import specifiers and package manifests.
+- Solution: apply the rename to the merged tree, limited to fork-owned
+  workspace package names. Keep the external allowlist.
+- Rejected: pnpm `overrides` or aliases mapping `@prisma/*` to
+  `@prisma-lossless/*`. This reintroduces the alias trust boundary the
+  fork removed.
+- Validation: a grep gate showing no non-allowlisted `@prisma/` specifier
+  in the tree, plus `pnpm build`.
+
+P2 (S2 and S3 CLI identity, prisma7)
+
+- Problem: upstream's identity module hard-codes stock names.
+- Violated contract: the CLI must report and install `@prisma-lossless/cli`
+  and `@prisma-lossless/cli/config` only.
+- Owning layer: `cli-distribution-identity.ts`, which is the single
+  source.
+- Solution: per D2, define the fork identity in that module, derived
+  from `packages/cli/package.json`, and route all 23 users through it.
+- Rejected: patching each call site's strings. That duplicates the
+  existing mechanism.
+- Validation: CLI vitest suites for Init, Version, Generate and
+  Bootstrap, snapshots regenerated and reviewed, and a `preinstall`
+  test.
+
+P3 (S6 raw params)
+
+- Problem: two independent edits to `encodeParameter` and its error
+  flow.
+- Violated contract: raw JSON params must serialize lossless, and
+  invalid dates must raise a validation error.
+- Owning layer: `serializeRawParameters.ts`.
+- Solution: keep upstream's signature and TypeError-only retry. Insert
+  the fork's lossless branches unchanged.
+- Rejected: catching all errors to retry the slow path. That hides
+  codec failures.
+- Validation: the union of both test files, plus a new case for
+  `LosslessNumber` alongside an invalid `Date`.
+
+P4 (S4 engines, S8 purified plans)
+
+- Problem: a new query compiler and plan purification could bypass the
+  lossless read path.
+- Owning layer: `client-engine-runtime` interpreter.
+- Solution: bump the vendored `engines-version` hash and add a
+  purified-plan JSON precision test.
+- Rejected: forcing purification off. That diverges from upstream
+  behavior.
+- Validation: `client-engine-runtime` unit tests and
+  `client test:functional:code lossless-json` on pg, sqlite and mysql.
+
+P5 (S7 pnpm)
+
+- Problem: `.npmrc` was deleted upstream, and fork settings would be
+  lost.
+- Owning layer: `pnpm-workspace.yaml`.
+- Solution: move `link-workspace-packages` to `linkWorkspacePackages`.
+- Rejected: keeping `.npmrc`. pnpm 11 config ownership moved to the
+  workspace file.
+- Validation: `pnpm install --frozen-lockfile` with pnpm 11.13.1, and
+  workspace links verified with `pnpm why`.
+
+## Tasklets
+
+### [ ] Tasklet 1: Merge 7.10.1
+
+```
+Run `git merge --no-ff --no-commit 7.10.1` on
+target-7.10.1-lossless. Resolve the 51 textual conflicts by class:
+rename-only files take upstream then apply the lossless rename;
+package.json keeps fork name/version/repository/bugs/homepage and
+takes upstream dependency and script changes with fork-owned
+workspace deps renamed; pnpm-lock.yaml and Init snapshot are
+regenerated, never hand-merged; substantive source conflicts are
+resolved per P2/P3; AGENTS.md per D4; .npmrc per P5. Apply the S1
+rename sweep across upstream-added files, apply D2, bump the vendored
+engines-version hash to d1b3f377ca835d73fd50954a5e22128b9ebdd6b8.
+Commit as one merge commit once `pnpm install` (pnpm 11.13.1) and
+repo-root `pnpm build` pass.
+```
+
+### [ ] Tasklet 2: Refresh vendored support packages
+
+```
+Re-vendor @prisma/dev 0.24.17, @prisma/studio-core 0.33.0 and the
+streams-local version pinned by dev 0.24.17 into the existing
+@prisma-lossless/{dev,studio-core,streams-local} packages using the
+8908e6719e procedure. Review Studio.ts against the 0.33 API. Add
+a test proving no stock @prisma/dev|studio-core|streams-local
+specifier remains in their dist or manifests.
+```
+
+### [ ] Tasklet 3: Validate lossless JSON on new runtime
+
+```
+Add a purified-plan regression test in client-engine-runtime that
+returns a Json column with a >2^53 integer and a high-precision
+decimal token through the single-impure-node path. Add the P3
+serializeRawParameters combined case. Run client-engine-runtime,
+client-runtime-utils, client unit tests and lossless-json functional
+tests on pg, sqlite, mysql.
+```
+
+### [ ] Tasklet 4: Mint 7.10.1-lossless.1 identity
+
+```
+Set every fork package version and fork-owned dependency specifier to
+the D1 version, update root publish-lossless-public* scripts and
+release-identity fixtures, update MIGRATION_FROM_PRISMA.md. Run
+scripts/ci/publish.test.ts and publish-lossless-public-dryrun (dry
+run only; real publish is out of scope and user-owned).
+```
+
+### [ ] Tasklet 5: Full validation
+
+```
+Run repo-root `pnpm build` and `pnpm test`. Record results and any
+upstream-preexisting failures with evidence in this plan.
+```
+
+## Acceptance Criteria
+
+- `target-7.10.1-lossless` has `7.10.1` as an ancestor.
+- No non-allowlisted stock `@prisma/*` specifier remains in source,
+  manifests, or vendored packages.
+- Lossless JSON functional tests pass on pg, sqlite, and mysql,
+  including the purified-plan path.
+- Repo-root `pnpm build` and `pnpm test` pass.
+- A publish dry run validates the D1 identity.
+
+## Evidence Artifacts
+
+Dry-run outputs from this evaluation were kept in the session
+scratchpad and are not durable: conflict list, rename-normalized
+counts, new stock-reference list, and rebase stop log. Re-derive them
+with `git merge-tree --write-tree HEAD 7.10.1` (tree `d8870875f6`).
