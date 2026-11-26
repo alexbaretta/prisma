@@ -521,7 +521,7 @@ purified-plan-lossless-json.test.ts` (4 tests): asserts
 - Results: client-engine-runtime 247 passed; client-runtime-utils 6
   passed; client `serializeRawParameters` 17 passed.
 
-### [ ] Tasklet 3b: Lossless functional tests on databases
+### [DONE] Tasklet 3b: Lossless functional tests on databases
 
 ```
 Run `pnpm --filter @prisma-lossless/client test:functional:code
@@ -530,18 +530,104 @@ PostgreSQL server (TEST_FUNCTIONAL_POSTGRES_URI=
 postgres://alex@localhost:5432/PRISMA_DB_NAME) and SQLite.
 ```
 
-Status: PENDING, blocked on user consent. The functional harness
-resets each per-suite test database through Prisma Migrate, and
-`packages/migrate/src/utils/ai-safety.ts` refuses that reset when it
-detects Claude Code (`CLAUDECODE`) unless
+The functional harness resets the test database through Prisma
+Migrate, and `packages/migrate/src/utils/ai-safety.ts` refuses that
+reset under Claude Code unless
 `PRISMA_USER_CONSENT_FOR_DANGEROUS_AI_ACTION` carries the user's
-literal consent. This is a safety control; it must not be bypassed by
-unsetting `CLAUDECODE` or inventing a consent value. Observed:
-js_pg 5 failed / 40 skipped and js_better_sqlite3 3 failed / 42
-skipped, every failure being this guard. The suite matrix
-(`lossless-json/_matrix.ts`) covers PostgreSQL and SQLite only; MySQL
-was listed in error in the original Tasklet 3 and is not part of this
-suite.
+literal consent. The user consented on 2026-11-26 ("Run the tests, but
+give the throwaway databases intelligible names: e.g.
+prisma_test_db-<pid>-<YYYYMMDD>-<hhmmss>...."); that text was passed
+verbatim, for these runs only. The suite matrix
+(`lossless-json/_matrix.ts`) covers PostgreSQL and SQLite only.
+
+Evidence:
+
+- `--adapter` runs are single-threaded and set `TEST_REUSE_DATABASE`,
+  so every suite shares one database that is never dropped
+  (`setupTestSuiteMatrix.ts`). Before Tasklet 3c that database was the
+  fixed `test-0000-00000000`. Two js_pg runs on 2026-11-26 (5 passed,
+  40 skipped) reset it before this was noticed, contrary to the user's
+  naming condition. It was created on 2026-11-23 18:02:13 -08 by this
+  session's own guard-blocked run (command at 02:02:10Z), so it held
+  only test data. It and any `/tmp/test-0000-*` file are left in place
+  (deletion not authorized).
+- With Tasklet 3c, each run sets `TEST_REUSE_DATABASE_NAME` to a
+  name minted as `prisma_test_db-$$-<YYYYMMDD>-<hhmmss>-<5 alnum>`
+  and SQLite uses a scratchpad file URI:
+  - js_pg: 5 passed, 40 skipped; log shows PostgreSQL database
+    `prisma_test_db-12762-20261126-123855-lf4pn` reset; dropped by
+    exact name afterwards.
+  - js_better_sqlite3: 3 passed, 42 skipped; SQLite file
+    `prisma_test_db-13154-20261126-123906-azw6t_BETTER_SQLITE3.db` in
+    the session scratchpad.
+- A non-adapter run (`--provider postgresql`) skips every suite
+  locally: without `--adapter` the plan skips adapter suites and the
+  local client engine needs an adapter.
+
+### [DONE] Tasklet 3c: Intelligible functional test database names
+
+```
+User request (2026-11-26): name the throwaway databases the functional
+harness creates prisma_test_db-<pid>-<YYYYMMDD>-<hhmmss>... New module
+packages/client/tests/functional/_utils/testSuiteDbName.ts:
+formatTestSuiteDbName(pid, now, suffix) returns
+prisma_test_db-<pid>-<YYYYMMDD>-<hhmmss>-<suffix> in local time and
+rejects a bad pid, invalid date, non-lowercase-alphanumeric suffix or
+a name over 63 bytes; generateTestSuiteDbName() supplies process.pid,
+new Date() and a 5-character random suffix and replaces
+<5 alnum>-<pid>-<epoch ms> for per-suite databases.
+resolveReusedTestSuiteDbName(env) returns TEST_REUSE_DATABASE_NAME
+when set (validated: 1-63 chars of [A-Za-z0-9_-]) and otherwise the
+upstream default test-0000-00000000, for the database shared by
+single-threaded --adapter runs.
+```
+
+Pre-implementation review:
+
+- Observed problem: functional-test databases on the user's shared
+  local PostgreSQL server are named `aB3xZ-41234-1764170000000`
+  (per-suite) or `test-0000-00000000` (reused), which cannot be
+  recognised among the user's own databases.
+- Contract: per-suite names must be unique (suites of one Jest worker
+  share a pid and can start in the same second, and Jest gives each
+  test file a fresh module registry, so a counter is not unique) and
+  fit PostgreSQL's 63-byte identifier limit; the reused name must stay
+  stable within a run and keep its upstream default, which
+  `docker/docker-compose.yml` (Vitess `MYSQL_DATABASE`) and two Vitess
+  snapshots depend on.
+- Owning layer: the functional test harness, `setupTestSuiteDbURI` in
+  `setupTestSuiteEnv.ts`, where both names are minted.
+- Solution: a tested formatter with a random suffix for per-suite
+  names (longest 15 + 7 + 1 + 8 + 1 + 6 + 1 + 5 = 44 bytes), and an
+  opt-in validated override for the reused name. The caller mints the
+  override and drops that exact database afterwards, because reuse
+  mode never drops it.
+- Rejected: changing the reused default or minting it per run by
+  default; a per-run name would leak one never-dropped database per
+  run and breaks the Vitess fixtures.
+- Rejected: renaming the fixed `tests`, `tests-migrate` and
+  `tests-migrate-shadowdb` databases of root `pnpm test` here; that
+  decision belongs to Tasklet 5.
+- Rejected: dropping the random suffix in favour of a counter; not
+  unique across test files in one worker.
+
+Post-implementation review and evidence:
+
+- Only the harness mints names; no product path is touched. Default
+  behaviour is unchanged when `TEST_REUSE_DATABASE_NAME` is unset;
+  an invalid override fails fast rather than falling back.
+- The per-suite path is only taken when `TEST_REUSE_DATABASE` is not
+  set, i.e. not by local `--adapter` runs (see Tasklet 3b); the
+  override is what made the local runs use `prisma_test_db-*` names.
+- `testSuiteDbName.test.ts` (Vitest, 22 passed): format, zero padding,
+  local-time fields, the length limit, rejection paths, uniqueness of
+  50 names minted in one second, and the override's default, success
+  and rejection paths. Both the functional and client Jest configs
+  exclude `_utils`, so it runs only by explicit path:
+  `pnpm exec vitest run
+packages/client/tests/functional/_utils/testSuiteDbName.test.ts`.
+- eslint and prettier clean; `tsc --noEmit -p packages/client` reports
+  no error in the changed files; repo-root `pnpm build` passes (44/44).
 
 ### [DONE] Tasklet 4: Mint 7.10.1-lossless.1 identity
 

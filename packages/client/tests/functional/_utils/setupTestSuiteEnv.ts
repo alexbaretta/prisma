@@ -2,7 +2,6 @@ import path from 'node:path'
 import { Script } from 'node:vm'
 
 import { D1Database, D1PreparedStatement, D1Result } from '@cloudflare/workers-types'
-import { faker } from '@faker-js/faker'
 import type { PrismaConfigInternal } from '@prisma-lossless/config'
 import { assertNever } from '@prisma-lossless/internals'
 import { MigrateDiff } from '@prisma-lossless/migrate'
@@ -17,6 +16,7 @@ import { buildPrismaConfig } from './config-builder'
 import type { NamedTestSuiteConfig, TestSuiteMeta } from './getTestSuiteInfo'
 import { getTestSuiteFolderPath, getTestSuiteSchemaPath, testSuiteHasTypedSql } from './getTestSuiteInfo'
 import { AdapterProviders, Providers } from './providers'
+import { generateTestSuiteDbName, resolveReusedTestSuiteDbName } from './testSuiteDbName'
 import { AlterStatementCallback } from './types'
 
 const DB_NAME_VAR = 'PRISMA_DB_NAME'
@@ -403,7 +403,7 @@ export type DatasourceInfo = {
 }
 
 /**
- * Generate a random string to be used as a test suite db name, and derive the
+ * Generate a `prisma_test_db-...` test suite db name, and derive the
  * corresponding database URL and, if required, Mini-Proxy connection string to
  * that database.
  */
@@ -423,10 +423,9 @@ export function setupTestSuiteDbURI({
 
   if (process.env.TEST_REUSE_DATABASE === 'true') {
     // we reuse and clean the same db when running in single-threaded mode
-    databaseUrl = databaseUrl.replace(DB_NAME_VAR, 'test-0000-00000000')
+    databaseUrl = databaseUrl.replace(DB_NAME_VAR, resolveReusedTestSuiteDbName(process.env))
   } else {
-    const dbId = `${faker.string.alphanumeric(5)}-${process.pid}-${Date.now()}`
-    databaseUrl = databaseUrl.replace(DB_NAME_VAR, dbId)
+    databaseUrl = databaseUrl.replace(DB_NAME_VAR, generateTestSuiteDbName())
   }
 
   return {
