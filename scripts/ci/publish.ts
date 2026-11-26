@@ -775,6 +775,16 @@ function getEnginesCommitHash(): string {
 }
 
 /**
+ * Whether the package declares a non-empty `test` script. Vendored tarball
+ * packages (e.g. `@prisma-lossless/engines-version`) have no `scripts` field.
+ */
+export function hasTestScript(pkg: Package): boolean {
+  const scripts: Record<string, unknown> | undefined = pkg.packageJson.scripts
+  const test = scripts?.test
+  return typeof test === 'string' && test.length > 0
+}
+
+/**
  * Tests packages in "publishOrder"
  * @param packages Packages
  * @param publishOrder string[][]
@@ -787,7 +797,7 @@ async function testPackages(packages: Packages, publishOrder: string[][]): Promi
 
   for (const pkgName of order) {
     const pkg = packages[pkgName]
-    if (pkg.packageJson.scripts.test) {
+    if (hasTestScript(pkg)) {
       console.log(`\nTesting ${magenta(pkg.name)}`)
       await run(path.dirname(pkg.path), 'pnpm run test')
     } else {

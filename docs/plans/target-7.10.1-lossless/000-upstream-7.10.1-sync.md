@@ -704,16 +704,117 @@ Evidence and review:
 - Client e2e `_steps.ts` files still call stock `pnpm exec prisma`;
   HEAD left the e2e suites on stock names, and they are unchanged here.
 
-### [ ] Tasklet 5: Full validation
+### [DONE] Tasklet 5: Full validation
 
 ```
 Run repo-root `pnpm build` and `pnpm test`. Record results and any
 upstream-preexisting failures with evidence in this plan.
 ```
 
-Status: PENDING, blocked on user consent (same guard as Tasklet 3b).
-Root `pnpm test` runs migrate and client functional suites that reset
-local test databases through Prisma Migrate.
+Status: run and triaged on 2026-11-26 with the user's consent (Tasklet
+3b text, passed verbatim to the AI-safety guard). No failure is caused
+by the merge; the remaining failures are environment, naming or
+upstream-preexisting, listed below.
+
+Database naming (user decision 2026-11-26, "Prefix prisma_test_db-"):
+the fixed base databases are `prisma_test_db-tests`,
+`prisma_test_db-tests-migrate` and
+`prisma_test_db-tests-migrate-shadowdb`; tests derive the rest by
+string replacement (22 Postgres names, longest
+`prisma_test_db-tests-migrate-db-pull-multischema-postgresql`,
+59 bytes). Snapshots embedding the stock `tests-*` names are expected
+to differ only in that name. Only PostgreSQL on 5432 is running;
+MySQL, MariaDB, Mongo, MSSQL, CockroachDB and the extra Postgres
+ports are closed. `TEST_SKIP_MSSQL`, `TEST_SKIP_COCKROACHDB` and
+`TEST_SKIP_MONGODB` are set; MySQL has no skip switch.
+
+#### T5-a: root test runner crashes on vendored packages
+
+- Observed: the first root `pnpm test` run stops after
+  `@prisma-lossless/dmmf` with `TypeError: Cannot read properties of
+undefined (reading 'test')` at `testPackages`
+  (`scripts/ci/publish.ts`). No database suite ran.
+- Cause: the vendored tarball packages (`dev`, `engines-version`,
+  `management-api-sdk`, `streams-local`, `studio-core`) have no
+  `scripts` field, and `testPackages` reads
+  `pkg.packageJson.scripts.test` unguarded. Pre-existing since
+  `8908e6719e` (vendoring); upstream has none of these packages
+  in-tree, so it never hits this.
+- Violated contract: `testPackages` must test packages that declare a
+  `test` script and skip the others (its existing else branch prints
+  "Skipping ..., as it doesn't have tests").
+- Owning layer: `scripts/ci/publish.ts`, the runner. Adding dummy
+  `scripts` to vendored manifests is rejected: it alters the shipped
+  tarball manifests and hides the runner bug.
+- Fix: exported `hasTestScript(pkg)` returning true only for a
+  non-empty string `scripts.test`, used by `testPackages`.
+- Validation: `publish.test.ts` cases for a package with a test
+  script, with scripts but no test, and with no scripts (the last
+  throws under the old expression); rerun root `pnpm test`.
+
+T5-a post-implementation review and evidence: the fix stays in the
+runner, keeps the existing skip branch and changes no manifest. The
+3 new `hasTestScript` tests fail without the fix (`hasTestScript is
+not a function`) and pass with it; `publish.test.ts` 19 passed. The
+rerun prints "Skipping @prisma-lossless/<vendored>, as it doesn't have
+tests" for the five vendored packages.
+
+#### T5-b: stale `Prisma CLI Version : 0.0.0` expectations
+
+- Observed: `client-generator-js` and `client-generator-ts`
+  `generator > denylist from engine validation`, migrate
+  `MigrateDev` `common > invalid schema` / `provider array should
+fail`, and `postgresql-multischema` `schemas=[]` expect upstream's
+  in-repo `0.0.0`; the fork renders its real version. The 7.8.0 fork
+  base already carried `0.0.0` here, so these were stale before the
+  merge (same class as Tasklet 4b).
+- Fix: those five inline expectations now read `7.10.1-lossless.1`
+  (one-line diffs; generator ones via `vitest -u`, migrate ones by
+  exact-line edit because `jest -u` would also rewrite the
+  database-name snapshots). `DbPull/sqlserver.test.ts` has the same
+  `0.0.0` but is skipped here (no MSSQL) and is left unchanged.
+- Evidence: both generator packages pass (21, 50); MigrateDev
+  `common` 6 passed; multischema P1012 1 passed.
+
+#### Tasklet 5 results
+
+`pnpm test` stops at the first failing package, so after it stopped at
+`adapter-better-sqlite3` each remaining package's `test` script was run
+individually in the same order and environment.
+
+- Pass: every package before `adapter-better-sqlite3`; all adapters
+  after it (d1, libsql, mariadb, pg, mssql, neon, ppg, planetscale);
+  fetch-engine, config, generator-helper, sqlcommenter-\*,
+  client-engine-runtime, engines, query-plan-executor, client-common,
+  ts-builders, client-generator-registry, client (jest),
+  type-benchmark-tests, cli; and, after T5-b, client-generator-js and
+  client-generator-ts.
+- Upstream-preexisting: `adapter-better-sqlite3`
+  `errors.test.ts > should handle UniqueConstraintViolation`.
+  `errors.ts` and `errors.test.ts` are identical to `7.10.1` apart from
+  the package rename; upstream `3fa65ac134` added `table` to the
+  result without updating this pure-function test. Not fixed here.
+- Environment (no MySQL/MariaDB server): internals
+  `schemaEngineCommands` mysql (2, P1001 `localhost:3306`); migrate
+  mysql suites; integration-tests mysql and mariadb suites (260; the
+  postgresql and sqlite suites pass).
+- Naming (user-chosen `prisma_test_db-` prefix): 21 migrate snapshots
+  differ only in the embedded database name
+  (`tests-migrate-*` vs `prisma_test_db-tests-migrate-*`), and
+  `rpc.test.ts` `createDatabase > should succeed - Schema -
+postgresql` expects CI's pre-existing `tests` database (P1009) but
+  the fresh `prisma_test_db-tests` was created. Snapshots are left on
+  the stock names.
+- Databases: 12 were left on the server after the run, all dropped by
+  exact name from a before/after `pg_database` diff; the server's list
+  matches the pre-run snapshot. Eleven were `prisma_test_db-*` shadow
+  databases and `prisma_test_db-tests`; four derived shadow names
+  exceed 63 bytes and PostgreSQL truncated them (e.g.
+  `prisma_test_db-tests-migrate-db-pull-extensions-postgresql-shad`),
+  with the affected tests still passing. One, `can-create-a-db`, is
+  hard-coded in `internals/src/__tests__/schemaEngineCommands.test.ts`
+  and ignores the prefix.
+- Repo-root `pnpm build` passes (44/44) on the final tree.
 
 ## Acceptance Criteria
 
@@ -722,7 +823,9 @@ local test databases through Prisma Migrate.
   manifests, or vendored packages.
 - Lossless JSON functional tests pass on pg and sqlite (the suite's
   matrix), and the purified-plan path has unit coverage.
-- Repo-root `pnpm build` and `pnpm test` pass.
+- Repo-root `pnpm build` and `pnpm test` pass. Status: build passes;
+  `pnpm test` has no merge-caused failure, with the environment,
+  naming and upstream-preexisting exceptions recorded in Tasklet 5.
 - A publish dry run validates the D1 identity.
 
 ## Evidence Artifacts

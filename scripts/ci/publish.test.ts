@@ -10,6 +10,7 @@ import {
   getPatchBranch,
   getPrismaBranch,
   getSlackReleaseFeedWebhook,
+  hasTestScript,
   isAlreadyPublishedPackageError,
   LOSSLESS_PUBLIC_PACKAGE_NAMES,
   type Package,
@@ -39,6 +40,29 @@ function packageFixture(name: string, version = '7.10.1-lossless.1'): Package {
 function losslessPublicPackageFixtures(version = '7.10.1-lossless.1'): Record<string, Package> {
   return Object.fromEntries(LOSSLESS_PUBLIC_PACKAGE_NAMES.map((name) => [name, packageFixture(name, version)]))
 }
+
+describe('hasTestScript', () => {
+  function withScripts(scripts: Record<string, string> | undefined): Package {
+    const pkg = packageFixture('@prisma-lossless/engines-version')
+    return { ...pkg, packageJson: scripts === undefined ? pkg.packageJson : { ...pkg.packageJson, scripts } }
+  }
+
+  test('is true for a package with a test script', () => {
+    expect(hasTestScript(withScripts({ test: 'vitest run' }))).toBe(true)
+  })
+
+  test('is false for a package with scripts but no test script', () => {
+    expect(hasTestScript(withScripts({ build: 'tsc' }))).toBe(false)
+    expect(hasTestScript(withScripts({ test: '' }))).toBe(false)
+  })
+
+  test('is false for a vendored package without a scripts field', () => {
+    const pkg = withScripts(undefined)
+
+    expect(pkg.packageJson.scripts).toBeUndefined()
+    expect(hasTestScript(pkg)).toBe(false)
+  })
+})
 
 describe('publish test-only version selection', () => {
   test('uses the local package version for test-only runs', () => {
