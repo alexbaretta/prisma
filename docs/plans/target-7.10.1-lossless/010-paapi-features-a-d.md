@@ -1893,6 +1893,38 @@ C1-C3 with transferred-row bounds, plus one test per orderBy form
 and distinct with cursor, under query and join strategies.
 ```
 
+Engine release 3 (2026-12-01):
+
+- Built from `prisma-engines` `bf05b13f8ca` (A, B and C) with
+  `GIT_HASH` pinned; `check-lossless-wasm-package.sh` passes for both
+  packages; every wasm file embeds the commit. Before publishing, the
+  tarballs were tested through the local override: built, installed
+  and client-runtime wasm sha256 equal (`0817702b...`),
+  `nested-pagination` 650/650, `db-clock` 8/8.
+- Published by the user from those tarballs (`npm publish <tgz>
+--access public --tag lossless`, then `npm dist-tag add ... latest`):
+  `@prisma-lossless/query-compiler-wasm@7.10.1-lossless.3` (shasum
+  `a15cb6e3...`) and `@prisma-lossless/prisma-schema-wasm@
+7.10.1-lossless.3` (`8c9a8f0d...`); dist-tags `latest` and
+  `lossless`. The schema-engine binaries stay at `7.10.1-lossless.2`.
+- Pin: manifests, `minimumReleaseAgeExclude` and the lockfile move to
+  `.3` (lockfile: only the two packages change, with the published
+  integrity hashes; no local paths). pnpm verifies the release age of
+  existing lockfile entries before resolving, so the install ran once
+  with `.2` also excluded; the committed file excludes only `.3`, and
+  `pnpm install --frozen-lockfile` passes with it.
+- CLI `Version`: the schema wasm reports its own commit
+  (`bf05b13f8ca...`), no longer equal to `enginesVersion`
+  (`03842a04...`, the schema engine's); upstream's test already notes
+  the two need not match. The snapshot names the commit literally.
+- Validation against the registry packages: `pnpm build` 44/44;
+  runtime wasm equal to the tested release; client-runtime-utils 15,
+  client-engine-runtime 262, generators 50 and 21, internals 176 (the
+  2 mysql failures are the known no-server baseline), cli 282 (after
+  the snapshot update), root `scripts` tests 59; functional
+  `nested-pagination` 650/650 and `db-clock` 8/8 on PostgreSQL,
+  `db-clock` 1/1 on SQLite.
+
 ### [ ] Tasklet Z: Release validation
 
 ```

@@ -75,7 +75,7 @@
     "@prisma-lossless/generator-helper": "7.10.1-lossless.1",
     "@prisma-lossless/get-dmmf": "7.10.1-lossless.1",
     "@prisma-lossless/get-platform": "7.10.1-lossless.1",
-    "@prisma-lossless/prisma-schema-wasm": "7.10.1-lossless.2",
+    "@prisma-lossless/prisma-schema-wasm": "7.10.1-lossless.3",
     "@prisma/schema-engine-wasm": "8.1.0-1.d1b3f377ca835d73fd50954a5e22128b9ebdd6b8",
     "@prisma-lossless/schema-files-loader": "7.10.1-lossless.1",
     "@streamparser/json": "0.0.22",
