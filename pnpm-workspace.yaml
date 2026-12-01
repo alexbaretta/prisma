@@ -41,8 +41,8 @@ peerDependencyRules:
 
 minimumReleaseAgeExclude:
   - '@prisma/engines-version@7.10.0-3.9d90ce2c89d5c95a1148aef15e5561ab6c49053f || 7.10.0-4.0edf323efd1d98336f3f0a68684b56f689b900d3 || 8.1.0-1.d1b3f377ca835d73fd50954a5e22128b9ebdd6b8'
-  - '@prisma-lossless/prisma-schema-wasm@7.10.1-lossless.3'
-  - '@prisma-lossless/query-compiler-wasm@7.10.1-lossless.3'
+  - '@prisma-lossless/prisma-schema-wasm@7.10.1-lossless.4'
+  - '@prisma-lossless/query-compiler-wasm@7.10.1-lossless.4'
   - '@prisma-lossless/schema-engine-darwin-arm64@7.10.1-lossless.2'
   - '@prisma-lossless/schema-engine-linux-arm64-openssl-3.0.x@7.10.1-lossless.2'
   - '@prisma-lossless/schema-engine-linux-x64-openssl-3.0.x@7.10.1-lossless.2'
