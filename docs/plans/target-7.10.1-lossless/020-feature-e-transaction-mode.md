@@ -1,0 +1,207 @@
+# Feature E: Full Transaction Mode in One `BEGIN` (Read-back)
+
+Status: APPROVED 2026-11-30 by the user (as the requester preferred). Requested by the PAAPI
+session (peer message 2026-11-30, SPEC.md "Feature E (2026-11-30)");
+peer messages are inputs, not approval.
+
+Branch: `target-7.10.1-lossless` (prisma only; no prisma-engines change).
+
+## 1. Requirement restated
+
+An interactive or batch transaction states isolation level, access mode
+and deferrability; on PostgreSQL the adapter sends them in the single
+`BEGIN` that starts the transaction, with no `SET TRANSACTION` and no
+extra round trip.
+
+- API: `$transaction(fn, { isolationLevel?, accessMode?, deferrable?,
+maxWait?, timeout? })`, and the same options for
+  `$transaction([...], options)`.
+- `accessMode`: `'ReadWrite'` (default) or `'ReadOnly'`. `deferrable`:
+  boolean, default `false`, allowed only with `Serializable` +
+  `ReadOnly`; any other combination is rejected when the transaction is
+  requested, before any statement is sent.
+- PostgreSQL (`@prisma-lossless/adapter-pg`): exactly one statement, e.g.
+  `BEGIN ISOLATION LEVEL SERIALIZABLE READ ONLY DEFERRABLE`; no options
+  sends plain `BEGIN`.
+- Adapters that cannot honor `accessMode` or `deferrable` reject them
+  clearly instead of ignoring them.
+
+## 2. Verified current state
+
+- `adapter-pg/src/pg.ts:207-235`: `startTransaction(isolationLevel?)`
+  sends `BEGIN`, then `SET TRANSACTION ISOLATION LEVEL ...` (two round
+  trips).
+- `driver-adapter-utils/src/types.ts:268`: `startTransaction(
+isolationLevel?: IsolationLevel): Promise<Transaction>`; ten adapters
+  implement it (pg, neon, ppg, planetscale, mariadb, mssql, libsql, d1
+  http and worker, better-sqlite3).
+- `client-engine-runtime/src/transaction-manager/transaction-manager.ts`:
+  `#validateOptions` (maxWait, timeout, isolation level) and
+  `startTransaction(options.isolationLevel)` at line 216.
+- Client types: `isolationLevel`/`maxWait`/`timeout` in
+  `client/src/runtime/core/types/exported/Extensions.ts:301,305`,
+  `ExtensionsInternalArgs.ts`, `QueryEngine.ts`, `Transaction.ts`,
+  `Engine.ts`, `PrismaPromise.ts`; `getPrismaClient.ts:492,790,841`
+  pass `isolationLevel` and the constructor default
+  `transactionOptions.isolationLevel`.
+- Accelerate path: `RemoteExecutor.startTransaction` forwards options to
+  the remote service.
+- Rust: none. The query compiler never sees transaction options and the
+  schema engine is not involved. Confirmed.
+
+## 3. Points to settle (user decisions marked U)
+
+1. (UE1) Adapter scope. The interface change reaches all ten adapters.
+   Proposed: `adapter-pg` implements the full mode in one `BEGIN`; the
+   other PostgreSQL adapters (`adapter-neon`, `adapter-ppg`) and all
+   non-PostgreSQL adapters keep their current isolation behavior and
+   reject `accessMode: 'ReadOnly'` or `deferrable: true` with a clear
+   error. Alternative: implement the single `BEGIN` in neon and ppg too.
+2. (UE2) Constructor defaults. `new PrismaClient({ transactionOptions:
+{ isolationLevel } })` sets a default today. Proposed: also accept
+   `accessMode` and `deferrable` there, with the same validation, so the
+   options behave like `isolationLevel`. Alternative: per-call only.
+3. Validation layer: the combination rule (`deferrable` only with
+   explicit `Serializable` + `ReadOnly`) lives in the transaction
+   manager's `#validateOptions`, so it runs before any connection is
+   acquired (E4). An unspecified isolation level with `deferrable` is
+   rejected (the database default is not Serializable).
+4. Accelerate (`RemoteExecutor`): rejects `accessMode`/`deferrable`
+   clearly (the remote service is stock).
+5. Typings: `accessMode?: 'ReadWrite' | 'ReadOnly'` and `deferrable?:
+boolean` in every options type above, plus a
+   `Prisma.TransactionAccessMode` constant mirroring
+   `Prisma.TransactionIsolationLevel`.
+6. Adapter interface: `startTransaction(options?: {
+isolationLevel?, accessMode?, deferrable? })` (one options object, as
+   requested). This is a breaking change for any out-of-repo adapter
+   written against the stock interface; the fork publishes only
+   `adapter-pg` and `driver-adapter-utils`, so it is accepted.
+7. (UE3) E1 statement logging. Enabling `log_statement` on the user's
+   local server would change server configuration. Proposed: run E1-E5
+   against a throwaway `postgres:18-alpine` container started with
+   `-c log_statement=all` (as for the D-2 engine tests), asserting on
+   its log; E2-E5 also run in the normal local functional suite.
+8. Ordering (UE4). The consumer needs E before A-D. E is TypeScript only,
+   so it needs no engine release. Proposed: finish the in-flight D work
+   (release 2 publish, switch, commits), then E, then a fork release
+   (the Z steps) containing T0, D and E, then A, B, C.
+
+User decisions (2026-11-30): UE1 adapter-pg only (others reject
+`accessMode: 'ReadOnly'` and `deferrable: true`); UE2 no constructor
+defaults (per-call options only; `transactionOptions` unchanged); UE3
+E1-E5 in a throwaway `postgres:18-alpine` container with
+`log_statement=all`; UE4 order: finish D, then E, then a fork release
+with T0, D and E, then A, B, C.
+
+## 4. Tasklets (APPROVED)
+
+### [DONE] Tasklet E-1: Transaction mode through the adapter interface
+
+```
+Change SqlDriverAdapter.startTransaction to take one options object
+{ isolationLevel?, accessMode?, deferrable? }. adapter-pg builds one
+BEGIN [ISOLATION LEVEL x] [READ ONLY|READ WRITE] [DEFERRABLE] and drops
+the separate SET TRANSACTION; no options sends plain BEGIN. Other
+adapters keep their isolation handling and reject accessMode ReadOnly
+or deferrable true (per UE1). Unit tests: the exact BEGIN for every
+combination, plain BEGIN, and rejection in each other adapter.
+```
+
+Pre-implementation review (E-1), 2026-11-30:
+
+- Code facts: `SqlDriverAdapter.startTransaction(isolationLevel?)` is
+  implemented by ten adapters (`adapter-neon` has two classes) and
+  wrapped by `driver-adapter-utils` `binder.ts` (error capture) and
+  `mock.ts`; callers are the client runtime's transaction manager and
+  `query-plan-executor` (`logic/adapter.ts:138`, a public package whose
+  own server API accepts transaction options).
+- Problem: adapter-pg starts a transaction with two statements (`BEGIN`,
+  then `SET TRANSACTION ISOLATION LEVEL ...`) and cannot express access
+  mode or deferrability at all.
+- Contract: `startTransaction(options?: TransactionStartOptions)` with
+  `{ isolationLevel?, accessMode?: 'READ WRITE' | 'READ ONLY',
+deferrable?: boolean }` (adapter-level spellings, like
+  `IsolationLevel`); adapter-pg sends exactly one `BEGIN` carrying the
+  given parts in PostgreSQL order (isolation, access mode,
+  deferrability) and plain `BEGIN` without options; every other adapter
+  honors `isolationLevel` exactly as today and throws a typed
+  `UnsupportedTransactionMode` driver-adapter error for `accessMode:
+'READ ONLY'` or `deferrable: true` before touching the connection.
+- Layer: `driver-adapter-utils` (interface, shared options type, error
+  kind and a shared guard used by the non-supporting adapters, so the
+  rejection is not duplicated ten times); `adapter-pg` (the `BEGIN`
+  rendering); the other adapters only change signature and call the
+  guard. `query-plan-executor` passes `{ isolationLevel }` (its server
+  API is unchanged: E is not about the remote executor).
+- Rejected: keeping a second `SET TRANSACTION` for the new parts (the
+  requirement is one statement); silently ignoring `READ ONLY` in other
+  adapters (a write would succeed where the caller asked for read
+  only); a positional `startTransaction(isolation, accessMode,
+deferrable)` (the requester asked for one options object).
+- Validation: adapter-pg unit tests asserting the single statement for
+  every isolation level x access mode x deferrability combination
+  allowed at this layer and plain `BEGIN`; guard unit tests; each other
+  adapter rejects READ ONLY and deferrable (unit level, no database);
+  `pnpm build`; adapter and client unit suites.
+
+Post-implementation review and evidence (E-1), 2026-12-01:
+
+- Done as reviewed: `TransactionStartOptions` and
+  `TransactionAccessMode` in `driver-adapter-utils`; new error kind
+  `UnsupportedTransactionMode { mode }` mapped to P2023 in
+  `client-engine-runtime`'s user-facing errors (the only exhaustive
+  switch on kinds); `assertIsolationLevelOnlyTransactionMode` and
+  `nonDefaultTransactionModeParts` shared by the nine isolation-only
+  adapters, each calling the guard first; adapter-pg's
+  `renderBeginStatement` gives the single `BEGIN`; the transaction
+  manager passes `{ isolationLevel }` (E-2 adds the rest);
+  `query-plan-executor` passes the options through, server API
+  unchanged. The parameter is `startOptions` because several adapters
+  already declare a local `options` (phantom-query settings).
+- Product path: every transaction still starts through
+  `SqlDriverAdapter.startTransaction`; nothing is duplicated (one
+  renderer, one guard); no silent fallback (unsupported modes throw a
+  typed driver error before touching the connection).
+- Evidence: `pnpm build` 44/44; adapter-pg 68/68 (new `begin.test.ts`:
+  every isolation x access mode x deferrable combination, the E1 modes,
+  plain `BEGIN`, and exactly one statement sent by `startTransaction`
+  through a mocked connection); `driver-adapter-utils` 14/14 (new test
+  script); adapter-libsql 30/30 (rejects `READ ONLY` and `DEFERRABLE`
+  in-memory, accepts explicit `READ WRITE`); static check
+  `scripts/adapter-transaction-mode.test.ts` 19/19 (each isolation-only
+  adapter's `startTransaction` starts with the guard; adapter-pg has no
+  `SET TRANSACTION`); neon 8/8, ppg 41/41, mariadb 44/44, mssql 90/90,
+  planetscale 4/4, d1 4/4; better-sqlite3 10/11 (the known
+  `UniqueConstraintViolation` `table` baseline failure from upstream);
+  `client-engine-runtime` 247/247; `query-plan-executor` 115/115;
+  client 697 passed / 1 skipped; eslint 0 errors.
+
+### [ ] Tasklet E-2: Client options, validation and typings
+
+```
+Add accessMode and deferrable to $transaction (interactive and batch)
+options (not the constructor transactionOptions, per UE2), the internal
+option types and the transaction manager; validate the combination in
+#validateOptions before any connection is acquired; reject them on the
+Accelerate path; generator typings and Prisma.TransactionAccessMode.
+Unit tests for validation (success and every rejected combination)
+and type tests.
+```
+
+### [ ] Tasklet E-3: Functional tests E1-E5
+
+```
+Functional tests on PostgreSQL with adapter-pg: E1 one BEGIN carrying
+the mode and no SET TRANSACTION for Serializable/ReadWrite,
+Serializable/ReadOnly, ReadCommitted/ReadWrite, RepeatableRead/
+ReadOnly, Serializable/ReadOnly/deferrable (statement log per UE3); E2
+SHOW transaction_isolation / transaction_read_only /
+transaction_deferrable inside each; E3 a write in ReadOnly fails with
+25006; E4 deferrable with ReadWrite or ReadCommitted rejected before
+any statement; E5 no options sends plain BEGIN. Batch $transaction
+covered for at least one mode.
+```
+
+Each tasklet follows the plan workflow (pre/post-implementation review
+here, build, tests, commit `[target 7.10.1] <title>`).

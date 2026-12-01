@@ -57,6 +57,20 @@ export type Arity = 'scalar' | 'list'
 
 export type IsolationLevel = 'READ UNCOMMITTED' | 'READ COMMITTED' | 'REPEATABLE READ' | 'SNAPSHOT' | 'SERIALIZABLE'
 
+/** Access mode of a transaction, in SQL spelling. `READ WRITE` is the default. */
+export type TransactionAccessMode = 'READ WRITE' | 'READ ONLY'
+
+/**
+ * Prisma Lossless fork: how to start a transaction. An adapter that cannot
+ * honor `accessMode: 'READ ONLY'` or `deferrable: true` must reject them with an
+ * `UnsupportedTransactionMode` error instead of ignoring them.
+ */
+export type TransactionStartOptions = {
+  isolationLevel?: IsolationLevel
+  accessMode?: TransactionAccessMode
+  deferrable?: boolean
+}
+
 export type SqlQuery = {
   sql: string
   args: Array<unknown>
@@ -77,6 +91,11 @@ export type MappedError =
   | {
       kind: 'InvalidIsolationLevel'
       level: string
+    }
+  | {
+      /** Prisma Lossless fork: a transaction mode the adapter cannot honor, e.g. `READ ONLY DEFERRABLE`. */
+      kind: 'UnsupportedTransactionMode'
+      mode: string
     }
   | {
       kind: 'LengthMismatch'
@@ -265,7 +284,7 @@ export interface SqlDriverAdapter extends SqlQueryable {
   /**
    * Start new transaction.
    */
-  startTransaction(isolationLevel?: IsolationLevel): Promise<Transaction>
+  startTransaction(options?: TransactionStartOptions): Promise<Transaction>
 
   /**
    * Optional method that returns extra connection info

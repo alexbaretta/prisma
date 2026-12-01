@@ -2,10 +2,10 @@
 
 import type { D1Database, D1Response } from '@cloudflare/workers-types'
 import {
+  assertIsolationLevelOnlyTransactionMode,
   ConnectionInfo,
   Debug,
   DriverAdapterError,
-  IsolationLevel,
   SqlDriverAdapter,
   SqlDriverAdapterFactory,
   SqlQuery,
@@ -13,6 +13,7 @@ import {
   SqlResultSet,
   Transaction,
   TransactionOptions,
+  type TransactionStartOptions,
 } from '@prisma-lossless/driver-adapter-utils'
 import { blue, cyan, red, yellow } from 'kleur/colors'
 
@@ -182,7 +183,10 @@ export class PrismaD1WorkerAdapter extends D1WorkerQueryable<StdClient> implemen
     }
   }
 
-  async startTransaction(isolationLevel?: IsolationLevel): Promise<Transaction> {
+  async startTransaction(startOptions?: TransactionStartOptions): Promise<Transaction> {
+    // Prisma Lossless fork: this adapter supports only the isolation level.
+    assertIsolationLevelOnlyTransactionMode(startOptions)
+    const isolationLevel = startOptions?.isolationLevel
     if (isolationLevel && isolationLevel !== 'SERIALIZABLE') {
       throw new DriverAdapterError({
         kind: 'InvalidIsolationLevel',

@@ -1,5 +1,4 @@
 import type {
-  IsolationLevel,
   SqlDriverAdapter,
   SqlMigrationAwareDriverAdapterFactory,
   SqlQuery,
@@ -7,8 +6,13 @@ import type {
   SqlResultSet,
   Transaction,
   TransactionOptions,
+  TransactionStartOptions,
 } from '@prisma-lossless/driver-adapter-utils'
-import { Debug, DriverAdapterError } from '@prisma-lossless/driver-adapter-utils'
+import {
+  assertIsolationLevelOnlyTransactionMode,
+  Debug,
+  DriverAdapterError,
+} from '@prisma-lossless/driver-adapter-utils'
 import { Mutex } from 'async-mutex'
 import type { Database as BetterSQLite3, Options as BetterSQLite3Options } from 'better-sqlite3'
 import Database from 'better-sqlite3'
@@ -190,7 +194,10 @@ export class PrismaBetterSqlite3Adapter extends BetterSQLite3Queryable<StdClient
     return Promise.resolve()
   }
 
-  async startTransaction(isolationLevel?: IsolationLevel): Promise<Transaction> {
+  async startTransaction(startOptions?: TransactionStartOptions): Promise<Transaction> {
+    // Prisma Lossless fork: this adapter supports only the isolation level.
+    assertIsolationLevelOnlyTransactionMode(startOptions)
+    const isolationLevel = startOptions?.isolationLevel
     if (isolationLevel && isolationLevel !== 'SERIALIZABLE') {
       throw new DriverAdapterError({
         kind: 'InvalidIsolationLevel',

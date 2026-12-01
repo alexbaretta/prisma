@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/require-await */
 
 import {
+  assertIsolationLevelOnlyTransactionMode,
   ConnectionInfo,
   Debug,
   DriverAdapterError,
-  IsolationLevel,
   SqlDriverAdapter,
   SqlMigrationAwareDriverAdapterFactory,
   SqlQuery,
@@ -12,6 +12,7 @@ import {
   SqlResultSet,
   Transaction,
   TransactionOptions,
+  type TransactionStartOptions,
 } from '@prisma-lossless/driver-adapter-utils'
 import { blue, cyan, red, yellow } from 'kleur/colors'
 import ky, { KyInstance, Options as KyOptions } from 'ky'
@@ -282,7 +283,10 @@ export class PrismaD1HttpAdapter extends D1HttpQueryable implements SqlDriverAda
     }
   }
 
-  async startTransaction(isolationLevel?: IsolationLevel): Promise<Transaction> {
+  async startTransaction(startOptions?: TransactionStartOptions): Promise<Transaction> {
+    // Prisma Lossless fork: this adapter supports only the isolation level.
+    assertIsolationLevelOnlyTransactionMode(startOptions)
+    const isolationLevel = startOptions?.isolationLevel
     if (isolationLevel && isolationLevel !== 'SERIALIZABLE') {
       throw new DriverAdapterError({
         kind: 'InvalidIsolationLevel',

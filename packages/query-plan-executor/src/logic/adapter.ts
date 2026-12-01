@@ -133,9 +133,9 @@ function wrapAdapter(protocols: string[], adapter: SqlDriverAdapter): SqlDriverA
     executeRaw: (query) => adapter.executeRaw(query).catch(rethrowSanitizedError.bind(null, protocols)),
     queryRaw: (query) => adapter.queryRaw(query).catch(rethrowSanitizedError.bind(null, protocols)),
     executeScript: (script) => adapter.executeScript(script).catch(rethrowSanitizedError.bind(null, protocols)),
-    startTransaction: (isolationLevel) =>
+    startTransaction: (options) =>
       adapter
-        .startTransaction(isolationLevel)
+        .startTransaction(options)
         .then(wrapTransaction.bind(null, protocols), rethrowSanitizedError.bind(null, protocols)),
     getConnectionInfo: adapter.getConnectionInfo?.bind(adapter),
   }

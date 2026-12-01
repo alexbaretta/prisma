@@ -9,6 +9,7 @@
 
 import { type Client, client, type Session, type Statements } from '@prisma/ppg'
 import {
+  assertIsolationLevelOnlyTransactionMode,
   type ConnectionInfo,
   type IsolationLevel,
   type SqlDriverAdapter,
@@ -17,6 +18,7 @@ import {
   type SqlResultSet,
   type Transaction,
   type TransactionOptions,
+  type TransactionStartOptions,
 } from '@prisma-lossless/driver-adapter-utils'
 
 import { builtinParsers, convertArgs, fieldToColumnType, isolationLevelToSql } from './conversion'
@@ -109,7 +111,10 @@ class PrismaPostgresConnection implements SqlDriverAdapter {
     return executeQueryRaw(this.#client, params)
   }
 
-  async startTransaction(isolationLevel?: IsolationLevel): Promise<Transaction> {
+  async startTransaction(startOptions?: TransactionStartOptions): Promise<Transaction> {
+    // Prisma Lossless fork: this adapter supports only the isolation level.
+    assertIsolationLevelOnlyTransactionMode(startOptions)
+    const isolationLevel = startOptions?.isolationLevel
     const session = await this.#client.newSession()
     return new PrismaPostgresTransaction(session, isolationLevel)
   }

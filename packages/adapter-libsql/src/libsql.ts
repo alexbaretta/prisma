@@ -5,7 +5,6 @@ import type {
   Transaction as LibSqlTransactionRaw,
 } from '@libsql/client'
 import type {
-  IsolationLevel,
   SqlDriverAdapter,
   SqlMigrationAwareDriverAdapterFactory,
   SqlQuery,
@@ -13,8 +12,13 @@ import type {
   SqlResultSet,
   Transaction,
   TransactionOptions,
+  TransactionStartOptions,
 } from '@prisma-lossless/driver-adapter-utils'
-import { Debug, DriverAdapterError } from '@prisma-lossless/driver-adapter-utils'
+import {
+  assertIsolationLevelOnlyTransactionMode,
+  Debug,
+  DriverAdapterError,
+} from '@prisma-lossless/driver-adapter-utils'
 import { Mutex } from 'async-mutex'
 
 import { name as packageName } from '../package.json'
@@ -159,7 +163,10 @@ export class PrismaLibSqlAdapter extends LibSqlQueryable<StdClient> implements S
     }
   }
 
-  async startTransaction(isolationLevel?: IsolationLevel): Promise<Transaction> {
+  async startTransaction(startOptions?: TransactionStartOptions): Promise<Transaction> {
+    // Prisma Lossless fork: this adapter supports only the isolation level.
+    assertIsolationLevelOnlyTransactionMode(startOptions)
+    const isolationLevel = startOptions?.isolationLevel
     if (isolationLevel && isolationLevel !== 'SERIALIZABLE') {
       throw new DriverAdapterError({
         kind: 'InvalidIsolationLevel',

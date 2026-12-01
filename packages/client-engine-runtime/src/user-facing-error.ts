@@ -165,6 +165,7 @@ function getErrorCode(err: DriverAdapterError): string | undefined {
     case 'ColumnNotFound':
       return 'P2022'
     case 'InvalidIsolationLevel':
+    case 'UnsupportedTransactionMode':
     case 'InconsistentColumnData':
       return 'P2023'
     case 'MissingFullTextSearchIndex':
@@ -242,6 +243,8 @@ function renderErrorMessage(err: DriverAdapterError): string | undefined {
     }
     case 'InvalidIsolationLevel':
       return `Error in connector: Conversion error: ${err.cause.level}`
+    case 'UnsupportedTransactionMode':
+      return `Error in connector: this database adapter does not support the transaction mode ${err.cause.mode}`
     case 'InconsistentColumnData':
       return `Inconsistent column data: ${err.cause.cause}`
     case 'MissingFullTextSearchIndex':

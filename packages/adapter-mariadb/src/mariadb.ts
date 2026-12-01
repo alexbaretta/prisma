@@ -1,6 +1,5 @@
 import type {
   ConnectionInfo,
-  IsolationLevel,
   SqlDriverAdapter,
   SqlDriverAdapterFactory,
   SqlQuery,
@@ -8,8 +7,13 @@ import type {
   SqlResultSet,
   Transaction,
   TransactionOptions,
+  TransactionStartOptions,
 } from '@prisma-lossless/driver-adapter-utils'
-import { Debug, DriverAdapterError } from '@prisma-lossless/driver-adapter-utils'
+import {
+  assertIsolationLevelOnlyTransactionMode,
+  Debug,
+  DriverAdapterError,
+} from '@prisma-lossless/driver-adapter-utils'
 import * as mariadb from 'mariadb'
 
 import { name as packageName } from '../package.json'
@@ -172,7 +176,10 @@ export class PrismaMariaDbAdapter extends MariaDbQueryable<mariadb.Pool> impleme
     }
   }
 
-  async startTransaction(isolationLevel?: IsolationLevel): Promise<Transaction> {
+  async startTransaction(startOptions?: TransactionStartOptions): Promise<Transaction> {
+    // Prisma Lossless fork: this adapter supports only the isolation level.
+    assertIsolationLevelOnlyTransactionMode(startOptions)
+    const isolationLevel = startOptions?.isolationLevel
     const options: TransactionOptions = {
       usePhantomQuery: true,
     }

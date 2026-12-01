@@ -357,7 +357,7 @@ describe('createAdapter wrapper error handling', () => {
       },
       {
         method: 'startTransaction' as const,
-        execute: async (adapter: SqlDriverAdapter) => adapter.startTransaction('READ COMMITTED'),
+        execute: async (adapter: SqlDriverAdapter) => adapter.startTransaction({ isolationLevel: 'READ COMMITTED' }),
       },
     ])('wraps adapter.$method() to sanitize errors', async ({ method, execute }) => {
       const error = new Error(`${method} failed for postgresql://user:pass@host:5432/db`)

@@ -134,7 +134,7 @@ describe.each([
 
     await conn.executeScript(`CREATE TABLE test (id INTEGER PRIMARY KEY, name TEXT)`)
 
-    const tx = await conn.startTransaction('SERIALIZABLE')
+    const tx = await conn.startTransaction({ isolationLevel: 'SERIALIZABLE' })
     expect(tx.options.usePhantomQuery).toBe(true)
 
     await expect(
@@ -153,7 +153,7 @@ describe.each([
 
     await conn.executeScript(`CREATE TABLE test (id INTEGER PRIMARY KEY, name TEXT)`)
 
-    const tx = await conn.startTransaction('SERIALIZABLE')
+    const tx = await conn.startTransaction({ isolationLevel: 'SERIALIZABLE' })
     expect(tx.options.usePhantomQuery).toBe(true)
 
     await expect(
@@ -176,7 +176,7 @@ describe.each([
       'REPEATABLE READ',
       'SNAPSHOT',
     ] satisfies IsolationLevel[]) {
-      await expect(conn.startTransaction(level)).rejects.toMatchObject({
+      await expect(conn.startTransaction({ isolationLevel: level })).rejects.toMatchObject({
         name: 'DriverAdapterError',
         cause: { kind: 'InvalidIsolationLevel' },
       })
@@ -198,7 +198,7 @@ describe.each([
   test('commit commits the underlying transaction', async () => {
     const factory = new PrismaLibSqlAdapterFactoryMock({ url: ':memory:' })
     const conn = await connect(factory)
-    const tx = await conn.startTransaction('SERIALIZABLE')
+    const tx = await conn.startTransaction({ isolationLevel: 'SERIALIZABLE' })
     expect(tx.options.usePhantomQuery).toBe(true)
     await expect(tx.commit()).resolves.toBeUndefined()
     expect(factory.transaction.commit).toHaveBeenCalledTimes(1)
@@ -207,7 +207,7 @@ describe.each([
   test('rollback rolls back the underlying transaction', async () => {
     const factory = new PrismaLibSqlAdapterFactoryMock({ url: ':memory:' })
     const conn = await connect(factory)
-    const tx = await conn.startTransaction('SERIALIZABLE')
+    const tx = await conn.startTransaction({ isolationLevel: 'SERIALIZABLE' })
     expect(tx.options.usePhantomQuery).toBe(true)
     await expect(tx.rollback()).resolves.toBeUndefined()
     expect(factory.transaction.rollback).toHaveBeenCalledTimes(1)
@@ -240,3 +240,30 @@ class PrismaLibSqlAdapterFactoryMock extends PrismaLibSqlAdapterFactoryBase {
     }
   }
 }
+
+describe('transaction mode (Prisma Lossless fork)', () => {
+  test.each([
+    [{ accessMode: 'READ ONLY' as const }, 'READ ONLY'],
+    [{ deferrable: true }, 'DEFERRABLE'],
+  ])('rejects %j instead of ignoring it', async (options, mode) => {
+    const factory = new PrismaLibSqlAdapterFactory({ url: ':memory:' })
+    const conn = await factory.connect()
+
+    await expect(conn.startTransaction({ isolationLevel: 'SERIALIZABLE', ...options })).rejects.toMatchObject({
+      name: 'DriverAdapterError',
+      cause: { kind: 'UnsupportedTransactionMode', mode },
+    })
+
+    await conn.dispose()
+  })
+
+  test('still accepts READ WRITE explicitly', async () => {
+    const factory = new PrismaLibSqlAdapterFactory({ url: ':memory:' })
+    const conn = await factory.connect()
+
+    const tx = await conn.startTransaction({ isolationLevel: 'SERIALIZABLE', accessMode: 'READ WRITE' })
+    await tx.rollback()
+
+    await conn.dispose()
+  })
+})

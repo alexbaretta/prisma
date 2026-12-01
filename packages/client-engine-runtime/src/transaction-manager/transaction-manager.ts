@@ -213,7 +213,7 @@ export class TransactionManager {
       // Keep a reference to the startTransaction promise so we can clean up
       // if the timeout fires before it completes.
       const startTransactionPromise = this.driverAdapter
-        .startTransaction(options.isolationLevel)
+        .startTransaction({ isolationLevel: options.isolationLevel })
         .catch(rethrowAsUserFacing)
 
       transaction.transaction = await Promise.race([

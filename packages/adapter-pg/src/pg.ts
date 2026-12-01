@@ -3,7 +3,6 @@
 import type {
   ColumnType,
   ConnectionInfo,
-  IsolationLevel,
   SqlDriverAdapter,
   SqlMigrationAwareDriverAdapterFactory,
   SqlQuery,
@@ -11,12 +10,14 @@ import type {
   SqlResultSet,
   Transaction,
   TransactionOptions,
+  TransactionStartOptions,
 } from '@prisma-lossless/driver-adapter-utils'
 import { Debug, DriverAdapterError } from '@prisma-lossless/driver-adapter-utils'
 // @ts-ignore: this is used to avoid the `Module '"<path>/node_modules/@types/pg/index"' has no default export.` error.
 import pg from 'pg'
 
 import { name as packageName } from '../package.json'
+import { renderBeginStatement } from './begin'
 import { FIRST_NORMAL_OBJECT_ID } from './constants'
 import { customParsers, fieldToColumnType, mapArg, UnsupportedNativeDataType } from './conversion'
 import { convertDriverError } from './errors'
@@ -205,7 +206,7 @@ export class PrismaPgAdapter extends PgQueryable<StdClient> implements SqlDriver
     super(client)
   }
 
-  async startTransaction(isolationLevel?: IsolationLevel): Promise<Transaction> {
+  async startTransaction(startOptions?: TransactionStartOptions): Promise<Transaction> {
     const options: TransactionOptions = {
       usePhantomQuery: false,
     }
@@ -226,14 +227,8 @@ export class PrismaPgAdapter extends PgQueryable<StdClient> implements SqlDriver
 
     try {
       const tx = new PgTransaction(conn, options, this.pgOptions, cleanup)
-      await tx.executeRaw({ sql: 'BEGIN', args: [], argTypes: [] })
-      if (isolationLevel) {
-        await tx.executeRaw({
-          sql: `SET TRANSACTION ISOLATION LEVEL ${isolationLevel}`,
-          args: [],
-          argTypes: [],
-        })
-      }
+      // One statement carries the whole transaction mode: no separate SET TRANSACTION.
+      await tx.executeRaw({ sql: renderBeginStatement(startOptions), args: [], argTypes: [] })
       return tx
     } catch (error) {
       cleanup()

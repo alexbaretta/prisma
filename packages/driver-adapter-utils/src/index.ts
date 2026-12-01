@@ -4,6 +4,7 @@ export { Debug } from './debug'
 export { DriverAdapterError, isDriverAdapterError } from './error'
 export * from './mock'
 export { err, ok, type Result } from './result'
+export { assertIsolationLevelOnlyTransactionMode, nonDefaultTransactionModeParts } from './transaction-mode'
 export type {
   ArgScalarType,
   ArgType,
@@ -32,5 +33,7 @@ export type {
   SqlQueryable,
   SqlResultSet,
   Transaction,
+  TransactionAccessMode,
   TransactionOptions,
+  TransactionStartOptions,
 } from './types'

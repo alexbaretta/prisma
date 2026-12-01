@@ -1,8 +1,8 @@
 import {
+  assertIsolationLevelOnlyTransactionMode,
   ConnectionInfo,
   Debug,
   DriverAdapterError,
-  IsolationLevel,
   SqlDriverAdapter,
   SqlDriverAdapterFactory,
   SqlQuery,
@@ -10,6 +10,7 @@ import {
   SqlResultSet,
   Transaction,
   TransactionOptions,
+  type TransactionStartOptions,
 } from '@prisma-lossless/driver-adapter-utils'
 import { Mutex } from 'async-mutex'
 import sql from 'mssql'
@@ -154,7 +155,10 @@ class PrismaMssqlAdapter extends MssqlQueryable implements SqlDriverAdapter {
     throw new Error('Method not implemented.')
   }
 
-  async startTransaction(isolationLevel?: IsolationLevel): Promise<Transaction> {
+  async startTransaction(startOptions?: TransactionStartOptions): Promise<Transaction> {
+    // Prisma Lossless fork: this adapter supports only the isolation level.
+    assertIsolationLevelOnlyTransactionMode(startOptions)
+    const isolationLevel = startOptions?.isolationLevel
     const options: TransactionOptions = {
       usePhantomQuery: true,
     }

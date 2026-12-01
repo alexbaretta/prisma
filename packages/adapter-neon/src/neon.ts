@@ -4,7 +4,6 @@ import * as neon from '@neondatabase/serverless'
 import type {
   ColumnType,
   ConnectionInfo,
-  IsolationLevel,
   SqlDriverAdapter,
   SqlDriverAdapterFactory,
   SqlQuery,
@@ -12,8 +11,13 @@ import type {
   SqlResultSet,
   Transaction,
   TransactionOptions,
+  TransactionStartOptions,
 } from '@prisma-lossless/driver-adapter-utils'
-import { Debug, DriverAdapterError } from '@prisma-lossless/driver-adapter-utils'
+import {
+  assertIsolationLevelOnlyTransactionMode,
+  Debug,
+  DriverAdapterError,
+} from '@prisma-lossless/driver-adapter-utils'
 
 import { name as packageName } from '../package.json'
 import { customParsers, fieldToColumnType, mapArg, UnsupportedNativeDataType } from './conversion'
@@ -192,7 +196,10 @@ export class PrismaNeonAdapter extends NeonWsQueryable<neon.Pool> implements Sql
     throw new Error('Not implemented yet')
   }
 
-  async startTransaction(isolationLevel?: IsolationLevel): Promise<Transaction> {
+  async startTransaction(startOptions?: TransactionStartOptions): Promise<Transaction> {
+    // Prisma Lossless fork: this adapter supports only the isolation level.
+    assertIsolationLevelOnlyTransactionMode(startOptions)
+    const isolationLevel = startOptions?.isolationLevel
     const options: TransactionOptions = {
       usePhantomQuery: false,
     }
