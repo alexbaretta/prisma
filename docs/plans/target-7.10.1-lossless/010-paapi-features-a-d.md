@@ -1770,7 +1770,53 @@ results computed from the seed; transferred-row bounds; m2m unchanged
 test; one-off comparison against stock 7.10.1 recorded as evidence.
 ```
 
-### [ ] Tasklet C-1: Top-level DISTINCT ON in SQL (Rust)
+Pre-implementation review (C-1 and C-2), 2026-12-01:
+
+- Problem: on PostgreSQL `distinct` runs in memory unless
+  `nativeDistinct` is on and `orderBy` is empty (query strategy) or
+  `orderBy` starts with the distinct fields (join strategy); nested
+  distinct always runs in memory.
+- Today's semantics (confirmed by the `nested-pagination` suite on the
+  B build, which still de-duplicates in memory): rows in query order
+  (reversed for a negative take), the SQL cursor condition first, then
+  the first row per key, then cursor position, skip and take. A cursor
+  on a row that is not its key's first row still starts the page there
+  (rows before it are filtered out in SQL). Under the join strategy a
+  distinct without `orderBy` is native and ordered by the distinct
+  fields, with an arbitrary row per key.
+- Layer and design (query strategy, PostgreSQL, top level and nested):
+  the B window builder gains a distinct level. Inner: `SELECT DISTINCT
+ON (fk..., distinct...) <columns>, <order expressions as columns>
+... WHERE <filter, link, cursor> ORDER BY fk..., distinct...,
+<order>, <pk>`; the window then numbers those rows per parent by the
+  projected order columns and the primary key, and the B outer query
+  pages them. Top level: no partition; never batched or chunked (a
+  chunk would de-duplicate and page alone), so a list parameter larger
+  than the bind limit fails instead of returning wrong rows.
+- Join strategy: where the distinct is native today (orderBy empty or
+  starting with the distinct fields) it stays native, with the primary
+  key appended to its `ORDER BY` so the row per key is deterministic;
+  otherwise the whole query falls back to the query strategy, PostgreSQL
+  only, checked recursively like the nested cursor.
+- `can_distinct_in_db` is not changed: `into_select`'s plain
+  `DISTINCT ON` (aggregate, m2m and join callers) would be invalid
+  with other orderings; the routing happens at the compiler's
+  decision sites, as for B.
+- Listed before coding (amendment 19): forms kept in memory on
+  PostgreSQL:
+  - distinct on a field whose PostgreSQL type has no equality operator
+    (`@db.Json` json, `@db.Xml` xml): `DISTINCT ON` cannot compare
+    them; today's in-memory step compares their serialized values;
+  - nested distinct through an implicit many-to-many relation (out of
+    scope per amendment 14, as for B).
+- Rejected: flipping `can_distinct_in_db` (breaks the other callers);
+  `ROW_NUMBER() = 1` at the top level (the spec asks for `DISTINCT ON`;
+  the inner `DISTINCT ON` per parent does the same nested).
+- Validation: the suite's distinct matrix (3 keys x 7 orderings x 6
+  page forms, nested and top level, both strategies, C1-C3, json and
+  xml) with exact row bounds; snapshots; engine unit tests; pedantic.
+
+### [DONE] Tasklet C-1: Top-level DISTINCT ON in SQL (Rust)
 
 ```
 On PostgreSQL drop the nativeDistinct gate. Emit DISTINCT ON
@@ -1781,7 +1827,7 @@ Any form that cannot be expressed is listed here before coding.
 nativeDistinct becomes a no-op on PostgreSQL. Snapshots.
 ```
 
-### [ ] Tasklet C-2: Nested distinct per parent (Rust)
+### [DONE] Tasklet C-2: Nested distinct per parent (Rust)
 
 ```
 For nested to-many distinct on PostgreSQL, add ROW_NUMBER() OVER
@@ -1789,6 +1835,56 @@ For nested to-many distinct on PostgreSQL, add ROW_NUMBER() OVER
 an inner query before the B-1 window; remove in-memory distinct for
 PostgreSQL in both strategies. Snapshots.
 ```
+
+Post-implementation review (C-1 and C-2), 2026-12-01:
+
+- Implemented as reviewed: `QueryArguments::distinct_by_window`
+  (PostgreSQL, no `@db.Json`/`@db.Xml` distinct field) is the single
+  predicate. The compiler routes a top-level query-strategy read with
+  it to `build_get_records_per_parent` with no parent link (one
+  window, `Chunkable::No`, never batched) and a nested one-to-many
+  read through `reads_per_parent_in_db`, so neither leaves a
+  `distinct` or pagination step in memory. The join strategy falls
+  back to the query strategy when the distinct is not native
+  (`get_relation_load_strategy`, recursive over nested one-to-many
+  reads); a native `DISTINCT ON` gets the distinct fields its
+  `orderBy` does not list, then the primary key, appended to its
+  `ORDER BY` (nested and top level). `nativeDistinct` no longer
+  changes anything on PostgreSQL.
+- Found during implementation: the projected order column must be
+  the ordering's own expression, not `order_column`: for `_count` the
+  ordering is `COALESCE(count, 0)` and a bare count would sort rows
+  without relations as NULL (first under DESC). Caught by the new
+  `nested-distinct-count-orderby` snapshot before any run.
+- Test reference corrected (not the SQL): the runtime today applies
+  the SQL cursor condition (which keeps the cursor row's ties and,
+  on nullable ordering fields, every NULL row; with a NULL cursor
+  value every row), then keeps the first row per key, then looks for
+  the cursor row and returns no rows when it is gone. The reference
+  sliced at the cursor before de-duplicating, which differs only for
+  tie or NULL orderings with a cursor on a row that is not its key's
+  first; it now follows the runtime. With the primary-key tiebreak
+  the SQL is the deterministic form of today's algorithm. The join
+  expectation without `orderBy` is native only without pagination:
+  `take`, `skip` and `cursor` add Prisma's implicit `orderBy id`,
+  which falls back to the query strategy.
+- Review: no in-memory step remains for PostgreSQL distinct except
+  the listed json/xml and implicit m2m forms; `can_distinct_in_db`
+  and its other callers (aggregate, m2m, join) are unchanged; the
+  window reuses the query's own select, filter, joins and cursor
+  condition; no new contract crosses a trust boundary.
+- Evidence (local wasm `dev-engines-c1`, sha256 of built, installed
+  and client runtime copies equal): `nested-pagination` 650/650
+  (B part plus the distinct matrix: 3 distinct keys x 7 orderings x
+  6 page forms, nested and top level, query and join strategies,
+  exact transferred-row bounds; C1-C3; json and xml distinct);
+  `db-clock` 8/8. query-compiler snapshots: the 7 existing distinct
+  snapshots change (in-memory `process` steps replaced by the window,
+  native join distinct gains its tiebreak), 4 new ones (top-level
+  orderBy, top-level relation orderBy with cursor and negative take,
+  top-level native join, nested `_count` orderBy). Engine
+  `make test-unit` 1779/0 (`CLICOLOR_FORCE=1`), `make pedantic`
+  clean. Engine commit `bf05b13f8ca`.
 
 ### [ ] Tasklet C-3: Distinct functional tests
 
