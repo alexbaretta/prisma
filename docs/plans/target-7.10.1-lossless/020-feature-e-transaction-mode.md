@@ -262,8 +262,9 @@ Pre-implementation review (E-2a), 2026-12-01:
 
 - Observed: on the local server, a one-query batch `$transaction`
   with Serializable, ReadOnly and deferrable ran at `read committed`,
-  read-write, not deferrable; the four invalid `deferrable` combinations resolved
-  instead of failing with P2028. Interactive transactions and E3 pass.
+  read-write, not deferrable; the four invalid `deferrable`
+  combinations resolved instead of failing with P2028. Interactive
+  transactions and E3 pass.
 - Root cause: `DataLoader.dispatchBatches` hands a batch of one request
   to `singleLoader`, and `RequestHandler`'s `singleLoader` forwards only
   an interactive transaction, so the query runs with no transaction and
@@ -312,7 +313,7 @@ Post-implementation review and evidence (E-2a), 2026-12-01:
   find-unique-or-throw-batching, interactive-transactions, issues 12862
   and 18276 pass (67 tests).
 
-### [ ] Tasklet E-3: Functional tests E1-E5
+### [DONE] Tasklet E-3: Functional tests E1-E5
 
 ```
 Functional tests on PostgreSQL with adapter-pg: E1 one BEGIN carrying
@@ -349,6 +350,27 @@ transaction-mode` (PostgreSQL, adapter-pg). E1 reads the log through
 - Validation: the suite on the local server (E1 log checks skipped,
   visibly) and in the logging container (all checks), plus the
   lossless-json suite as a regression check.
+
+Post-implementation review and evidence (E-3), 2026-12-01:
+
+- Suite: interactive E2/E5 and E1/E5 for the five modes and for no
+  options; batch E2 and E1 (Serializable/ReadOnly/deferrable, one
+  query); E3 for an interactive write and a one-query batch write
+  (25006, nothing written); E4 for four invalid `deferrable`
+  combinations, interactive, batch and compacted batch (two
+  `findUnique`), all P2028, and with the log: no statement between a
+  start and an end marker around the rejected attempts. `showSql` is
+  one line because PostgreSQL logs continuation lines without the
+  process-id prefix.
+- Found the E-2a bug (one-query batch ignored the mode); fixed there.
+- Evidence: local server 13 passed (11 E1 log checks skipped, visibly);
+  throwaway `postgres:18-alpine` (18.6, `log_statement=all`,
+  `log_line_prefix='%p '`, log read with `pg_read_file`) 24/24. The
+  server log holds exactly one `BEGIN` per transaction, each carrying
+  the full mode, for example
+  `BEGIN ISOLATION LEVEL SERIALIZABLE READ ONLY DEFERRABLE`; plain
+  `BEGIN` for no options; no `SET TRANSACTION`; and no `BEGIN` for any
+  rejected E4 attempt.
 
 Each tasklet follows the plan workflow (pre/post-implementation review
 here, build, tests, commit `[target 7.10.1] <title>`).
