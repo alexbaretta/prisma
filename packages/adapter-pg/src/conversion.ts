@@ -309,8 +309,35 @@ function normalize_timestamp(time: string): string {
   return `${time.replace(' ', 'T')}+00:00`
 }
 
+/*
+ * TIMESTAMPTZ, TIMESTAMPTZ_ARRAY - PostgreSQL sends the instant in the session's `TimeZone`, with
+ * that zone's UTC offset (`-08`, `+05:30`, or `+00:19:32` for local mean time on historical dates).
+ * Prisma Lossless fork (F-2): keep the offset (upstream replaced it with `+00:00`, which is correct
+ * only in UTC sessions), as `+HH:MM`; an offset with seconds, which JavaScript cannot parse, is
+ * converted to UTC. The fractional seconds are kept as sent.
+ */
+const TIMESTAMPTZ_OFFSET = /([+-])(\d{2})(?::(\d{2}))?(?::(\d{2}))?$/
+
 function normalize_timestamptz(time: string): string {
-  return time.replace(' ', 'T').replace(/[+-]\d{2}(:\d{2})?$/, '+00:00')
+  const iso = time.replace(' ', 'T')
+  const offset = TIMESTAMPTZ_OFFSET.exec(iso)
+  if (offset === null) {
+    return iso
+  }
+
+  const [, sign, hours, minutes = '00', seconds] = offset
+  const local = iso.slice(0, offset.index)
+  if (seconds === undefined) {
+    return `${local}${sign}${hours}:${minutes}`
+  }
+
+  const [, wholeSeconds, fraction = ''] = /^(.*T\d{2}:\d{2}:\d{2})(\.\d+)?$/.exec(local) ?? []
+  if (wholeSeconds === undefined) {
+    throw new Error(`Unexpected timestamptz value from PostgreSQL: ${time}`)
+  }
+  const offsetMs = (sign === '-' ? -1 : 1) * (Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds)) * 1000
+  const utc = new Date(Date.parse(`${wholeSeconds}Z`) - offsetMs).toISOString()
+  return `${utc.slice(0, -'.000Z'.length)}${fraction}+00:00`
 }
 
 /*
@@ -443,6 +470,11 @@ export function mapArg<A>(arg: A | Date, argType: ArgType): null | unknown[] | s
   return arg
 }
 
+/**
+ * A DateTime parameter as UTC wall-clock time with an explicit `+00:00` offset. Prisma Lossless
+ * fork (F-2): upstream sent no offset, so PostgreSQL read a `timestamptz` parameter in the
+ * session's `TimeZone`; a `timestamp` (without time zone) ignores the offset.
+ */
 function formatDateTime(date: Date): string {
   const pad = (n: number, z = 2) => String(n).padStart(z, '0')
   const ms = date.getUTCMilliseconds()
@@ -458,7 +490,8 @@ function formatDateTime(date: Date): string {
     pad(date.getUTCMinutes()) +
     ':' +
     pad(date.getUTCSeconds()) +
-    (ms ? '.' + String(ms).padStart(3, '0') : '')
+    (ms ? '.' + String(ms).padStart(3, '0') : '') +
+    '+00:00'
   )
 }
 

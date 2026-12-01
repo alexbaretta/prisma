@@ -2012,6 +2012,221 @@ Post-implementation review and evidence (Z), 2026-12-01:
 - Pending (user-owned): `pnpm publish-lossless-public` for
   `7.10.1-lossless.2`.
 
+### Bugs found during A-C (user: "all three bugs are in scope",
+
+2026-12-01)
+
+Order: F-1, F-2, F-3, then one engine release (`7.10.1-lossless.4` of
+the two wasm packages, user-published), the pin, and a fork release
+validation as in Z. Each fix starts with a test that fails before it.
+
+### [ ] Tasklet F-1: One database clock per statement
+
+```
+Render every DbClock in a PostgreSQL statement as a read of one
+statement-level CTE: WITH "__prisma_clock" AS (SELECT
+clock_timestamp() AS "statement_timestamp") prefixed to the
+statement (merged into an existing WITH), each clock (SELECT
+"__prisma_clock"."statement_timestamp" FROM "__prisma_clock"),
+offset and AT TIME ZONE 'UTC' applied around it.
+One instant per statement, and an index on the compared column is
+usable. Other connectors fail fast if a clock reaches their visitor.
+Tests: quaint unit tests (one and two clocks, existing WITH, insert,
+update), the db-clock snapshots, functional A8 (one instant across an
+updateMany) and A9 (EXPLAIN uses the index).
+```
+
+Pre-implementation review (F-1), 2026-12-01:
+
+- Observed: `"expiresAt" > clock_timestamp()` cannot use an index
+  (EXPLAIN: sequential scan with a filter); `clock_timestamp()` is
+  volatile and evaluated per row, so one `updateMany` stamped 50,000
+  rows with 192 distinct values.
+- Violated contract: "the server clock when the statement runs" is
+  one instant per statement (user, 2026-12-01: "determined once per
+  statement, not once per evaluation"), and a clock filter must be
+  usable as an index condition.
+- Layer: quaint's PostgreSQL visitor, which renders the clock (A-2).
+  The visitor records that a clock was rendered and prefixes the
+  statement-level CTE after visiting; an existing leading `WITH` gets
+  the clock CTE as its first entry.
+- Evidence (PostgreSQL 18, 100,000 rows): the CTE form gives `Index
+Scan ... Index Cond: (exp > (InitPlan 2).col1 ...)` on `timestamptz`
+  and `timestamp(3)` (with `AT TIME ZONE 'UTC'`), and two references
+  share one evaluation; 50,000 updated rows carry 1 distinct stamp.
+  Without `MATERIALIZED`: PostgreSQL never inlines a CTE calling a
+  volatile function, and the keyword is a syntax error before 12.
+- Rejected: `(SELECT clock_timestamp())` per reference (index usable,
+  but two references in one statement read two instants);
+  `now()`/`statement_timestamp()` (transaction or statement start,
+  not when the statement runs; A7); a client-side timestamp (spec).
+- Validation: as listed in the tasklet; the existing db-clock
+  snapshots and functional tests (A1-A7) still pass.
+
+Post-implementation review (F-1), 2026-12-01 (approved by the user
+2026-12-01):
+
+- quaint: `Visitor::visit_db_clock` (default: an error, "supported
+  only on PostgreSQL", so another visitor never renders other SQL);
+  the PostgreSQL visitor renders `(SELECT "__prisma_clock"."statement_timestamp" FROM
+"__prisma_clock")` with the offset and `AT TIME ZONE 'UTC'` around
+  it, records the use, and after visiting prefixes the CTE (first entry
+  of an existing `WITH`/`WITH RECURSIVE`). Only one layer changes; the
+  compiler's PostgreSQL gate stays the guard for CockroachDB, which
+  shares the visitor.
+- Red on `.3`: A8 5,000 distinct `expiresAt` stamps (14 for
+  `timestamp(3)` `seenAt`) after one `updateMany`; A9 `Seq Scan` with
+  `enable_seqscan = off`.
+- Evidence (dev wasm `903df3d7...`, built, installed and runtime copies
+  equal): quaint visitor tests 201/201 (6 new: two clocks one CTE,
+  subquery, existing `WITH`, insert and update, no clock no CTE, other
+  visitors refuse), doctests 110/110; quaint's live-database tests need
+  `TEST_PSQL`/`TEST_MYSQL`/`TEST_MSSQL` servers (not run; they do not
+  render the clock); query-compiler: 8 db-clock snapshots and the
+  `db_clock.rs` acceptance test updated to the CTE form; `make
+test-unit` 1779/0, `make pedantic` clean. Functional db-clock 12/12
+  on PostgreSQL: A1-A7, A8 (1 and 1 distinct stamps), A9 (`Index
+Cond`), and every statement shape executed (createMany, upsert both
+  branches, update, groupBy `having`, relation filter, join and query
+  nested filters, a nested cursor page, a top-level distinct window,
+  deleteMany); SQLite 1/1; both type-check.
+- Documented: one instant per SQL statement; an operation with several
+  statements reads the clock once per statement.
+- User review (2026-12-01): approved, with the CTE column named
+  `statement_timestamp` rather than `now`, which suggested
+  PostgreSQL's `now()` (the transaction start). Renamed in quaint, the
+  tests, snapshots (identical apart from the name once whitespace is
+  ignored), docs and this plan.
+
+### [DONE] Tasklet F-2: adapter-pg keeps timestamptz offsets
+
+```
+normalize_timestamptz (adapter-pg conversion.ts) replaces whatever
+UTC offset PostgreSQL sends with +00:00, so a timestamptz read in a
+session whose TimeZone is not UTC is shifted by the offset. Keep the
+offset (ISO 'T' separator, +HH or +HH:MM as sent; the runtime's
+normalizeDateTime already accepts both); convert an offset with
+seconds (historical zones) to UTC. Same for timestamptz arrays.
+Write path (found by the functional test): formatDateTime sends a
+DateTime parameter as UTC wall-clock time without an offset, so
+PostgreSQL reads a timestamptz parameter in the session's time zone;
+append +00:00 (a timestamp column ignores the offset).
+Tests: unit tests for -08, +05:30, +00 and seconds offsets, arrays,
+and the parameter format; functional: a client whose session TimeZone
+is America/Los_Angeles writes and reads timestamptz instants
+unchanged (stored epoch, typed and raw reads, the clock default).
+```
+
+Pre-implementation review (F-2), 2026-12-01:
+
+- Observed: on a server with `TimeZone` America/Los_Angeles,
+  `issuedAt` (`timestamptz`) reads 8 h early through adapter-pg (A-4
+  had to measure A2 in SQL).
+- Violated contract: a `DateTime` read back equals the stored
+  instant, whatever the session time zone.
+- Layer: adapter-pg's result conversion, the side that discards the
+  offset (upstream 7.10.1 code, unchanged in the fork). Not the
+  session (forcing `TimeZone=UTC` on connect would hide the bug and
+  change raw-query and `AT TIME ZONE` behaviour for users).
+- Rejected: setting the session time zone in the adapter; converting
+  in client-engine-runtime (it already handles offsets correctly).
+- Validation: unit tests fail before (offset replaced) and pass
+  after; db-clock A2 also checks the client-side values; the
+  functional test forces a non-UTC session so it does not depend on
+  the server's configuration.
+- Subproblem found during implementation (write path): the functional
+  test stored `2026-07-01T12:34:56.789Z` 7 h late (PDT): parameters
+  carried no offset. Same layer (adapter-pg `mapArg`); PostgreSQL
+  ignores an offset in a literal cast to `timestamp`, verified in a
+  Los Angeles session (`timestamp` keeps 12:34:56.789, `timestamptz`
+  gets the instant). Rejected: per-`dbType` handling (raw-query
+  parameters carry no `dbType`). The three existing `mapArg` datetime
+  tests asserted the offset-less format and are updated. Siblings
+  adapter-neon and adapter-ppg carry the same code; not published by
+  the fork, reported only.
+
+Post-implementation review (F-2), 2026-12-01 (approved by the user
+2026-12-01):
+
+- Reads: `normalize_timestamptz` keeps `+HH:MM` (pads `+HH`), converts
+  seconds offsets to UTC keeping the fraction, keeps arrays. Writes:
+  `formatDateTime` appends `+00:00`.
+- Red before: 5 of 6 read tests and the 3 parameter tests failed; the
+  functional test stored the instant 7 h late and read it shifted.
+- Evidence: adapter-pg 77/77; functional F-2 in db-clock (Los Angeles
+  session: `SHOW TimeZone`, write and typed read round trip, stored
+  epoch, `issuedAt` default equal to the database epoch, raw read)
+  passes.
+
+### [ ] Tasklet F-3: Join strategy, nested orderBy \_count
+
+```
+In the join strategy, a nested to-many read ordered by
+{ relation: { _count } } directly (no intermediate hop) fails with
+"column t3.id does not exist": order_by_selection selects the
+linking fields of the first intermediary hop, which is empty, so the
+key the count joins on is not projected by the inner select. Use the
+first hop of the full path (the aggregated relation itself when
+there is no intermediate hop). Tests: query-compiler snapshot
+nested-count-orderby-join (projects t2.id); the nested-pagination
+suite stops skipping _count under the join strategy.
+```
+
+Pre-implementation review (F-3), 2026-12-01:
+
+- Observed: snapshot of `Employee.managed` ordered by `managed._count`
+  under `relationLoadStrategy: join`: the middle select joins the
+  count `ON ("t3"."id" = ...)` but the inner select projects only the
+  JSON object.
+- Violated contract: the inner select carries every column the middle
+  select's ordering joins on (the comment on `order_by_selection`).
+- Layer: `sql-query-builder::select::order_by_selection` (upstream
+  code). With `take` it worked only because B's primary-key tiebreak
+  projects the key.
+- Rejected: projecting the primary key always (hides the wrong
+  selection for other linking fields).
+- Validation: the snapshot fails before (no `"t2"."id"` in the inner
+  select) and passes after; the functional matrix covers `_count`
+  under both strategies.
+
+Post-implementation review (F-3), 2026-12-01 (approved by the user
+2026-12-01):
+
+- `order_by_selection` uses `first_hop_linking_fields(&x.path)` for
+  to-many aggregations; no other snapshot changes.
+- Red on `.3`: functional F-3 under join fails with "The column `t3.id`
+  does not exist" (query strategy passes); the suite's two join
+  `_count` skips are removed.
+- Evidence: snapshot `nested-count-orderby-join` projects `"t2"."id"`;
+  nested-pagination 701/701 (adds the join `_count` cases of the B and
+  C matrices and F-3 under both strategies) on the dev wasm.
+
+Engine release 4 and validation (F-1 to F-3), 2026-12-01:
+
+- User approval of F-1 to F-3 (2026-12-01), with the CTE column named
+  `statement_timestamp`. Engine commits `d2f483af901` (F-1) and
+  `59eaecc0650` (F-3), pushed.
+- Release 4 built from `59eaecc0650` (`GIT_HASH` pinned, both package
+  checks pass, every wasm file embeds the commit), tested through the
+  local override before publishing (`nested-pagination` 701/701,
+  `db-clock` 12/12 on PostgreSQL and 1/1 on SQLite), published by the
+  user from those tarballs: `@prisma-lossless/query-compiler-wasm@
+7.10.1-lossless.4` (shasum `db410422...`) and `@prisma-lossless/
+prisma-schema-wasm@7.10.1-lossless.4` (`0f9f4885...`), dist-tags
+  `latest` and `lossless`. The CDN served the tarball some minutes
+  after the metadata; the pin was retried until it installed.
+- Pin: manifests, `minimumReleaseAgeExclude` and the lockfile move to
+  `.4` (only the two packages change, published integrity hashes);
+  CLI `Version` names `7.10.1-lossless.4 (59eaecc0650...)`. The fork
+  packages stay `7.10.1-lossless.2`, not yet published.
+- Gate on the pinned tree: `pnpm build` 44/44; runtime wasm equal to
+  the release (`97d4f22b...`); functional suites as above; root
+  `pnpm test` and each later package: only the recorded exceptions
+  (adapter-better-sqlite3 upstream test, internals 2 mysql, migrate
+  33 identical, integration-tests mysql and mariadb files); client
+  716 / 1 skipped, cli 267, adapter-pg 77; publish dry run of all 15
+  packages exits 0; no test database left behind.
+
 Open points to settle during the relevant tasklet reviews:
 
 - SAVEPOINT/RELEASE inside a kept BEGIN ... COMMIT block (D-1).

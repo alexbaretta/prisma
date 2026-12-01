@@ -1,3 +1,5 @@
+import { PrismaPg } from '@prisma-lossless/adapter-pg'
+
 import { Providers } from '../_utils/providers'
 import { NewPrismaClient } from '../_utils/types'
 import testMatrix from './_matrix'
@@ -37,7 +39,7 @@ function seconds(later: Date, earlier: Date): number {
 }
 
 testMatrix.setupTestSuite(
-  ({ provider }) => {
+  ({ provider }, _suiteMeta, _clientMeta, _cliMeta, info) => {
     const doc = {}
 
     beforeEach(async () => {
@@ -181,6 +183,38 @@ testMatrix.setupTestSuite(
 
         // With now() (the transaction start) both counts would be 0.
         expect(counts).toEqual([1, 1])
+      })
+
+      test('F-2: a session outside UTC reads and writes timestamptz instants unchanged', async () => {
+        const losAngeles = newPrismaClient({
+          adapter: new PrismaPg({ connectionString: info.databaseUrl, options: '-c TimeZone=America/Los_Angeles' }),
+        })
+        try {
+          const [session] = await losAngeles.$queryRawUnsafe<{ TimeZone: string }[]>('SHOW TimeZone')
+          expect(session.TimeZone).toBe('America/Los_Angeles')
+
+          const written = new Date('2026-07-01T12:34:56.789Z')
+          const token = await losAngeles.token.create({ data: { expiresAt: written, doc } })
+          expect(token.expiresAt.toISOString()).toBe(written.toISOString())
+
+          // The stored instant and the clock default, measured in the database.
+          const [stored] = await prisma.$queryRawUnsafe<{ expires: number; issued: number }[]>(
+            `SELECT (EXTRACT(EPOCH FROM "expiresAt") * 1000)::float8 AS "expires",
+                    (EXTRACT(EPOCH FROM "issuedAt") * 1000)::float8 AS "issued"
+             FROM "Token" WHERE "id" = $1`,
+            token.id,
+          )
+          expect(stored.expires).toBe(written.getTime())
+          expect(Math.abs(token.issuedAt.getTime() - stored.issued)).toBeLessThan(1)
+
+          const [raw] = await losAngeles.$queryRawUnsafe<{ expiresAt: Date }[]>(
+            'SELECT "expiresAt" FROM "Token" WHERE "id" = $1',
+            token.id,
+          )
+          expect(raw.expiresAt.toISOString()).toBe(written.toISOString())
+        } finally {
+          await losAngeles.$disconnect()
+        }
       })
 
       test('the clock survives the argument copy made for query extensions', async () => {
