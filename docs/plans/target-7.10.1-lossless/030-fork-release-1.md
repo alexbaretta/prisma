@@ -142,7 +142,7 @@ ReadWrite fails with P2028; lossless JSON round-trips. Drop the
 database only with the user's OK.
 ```
 
-### [ ] Tasklet R-4: Consumer documentation (only if U4 = yes)
+### [DONE] Tasklet R-4: Consumer documentation (only if U4 = yes)
 
 ```
 Add D and E to docs/lossless-json-fork.md: migrate deploy
@@ -151,6 +151,16 @@ $transaction accessMode / deferrable (adapter-pg only; other adapters
 reject; no constructor default; deferrable needs Serializable +
 ReadOnly). Lands before R-2 so the published README state matches.
 ```
+
+Evidence (R-4), 2026-12-01: two sections appended to
+`docs/lossless-json-fork.md`. Each claim checked against the source:
+`MigrateDeploy` help and provider check; D-1's refusal list; the D5
+correction (`55P04`; enum created in the same deploy is allowed);
+`TransactionManager.#validateOptions` (P2028 text);
+`assertIsolationLevelOnlyTransactionMode` (P2023, `READ WRITE` and
+`deferrable: false` accepted); the nested-transaction and constructor
+refusals; E-2a's batch rule. The guide is in no release tarball (R-1
+extraction), so R-1's dry-run evidence stands; docs-only, so no build.
 
 ## 5. Acceptance criteria
 

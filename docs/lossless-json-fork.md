@@ -92,3 +92,85 @@ behind repository or storage adapters. This fork makes the storage layer
 safer for persisted JSON, but domain models and third-party canonical
 payload contracts should not expose Prisma JSON implementation details
 unless that is an explicit application contract.
+
+## Single-Transaction `migrate deploy`
+
+```sh
+prisma-lossless migrate deploy --single-transaction
+```
+
+Without the flag, `migrate deploy` behaves as in upstream Prisma: each
+migration statement commits on its own, so a failure can leave earlier
+migrations applied. With the flag, all pending migrations and their
+`_prisma_migrations` history rows run in one PostgreSQL transaction:
+either every pending migration is applied, or none is.
+
+- PostgreSQL only. Other providers, CockroachDB included, are refused
+  before anything runs.
+- Before any write, the pending migration scripts are scanned. A script
+  is refused, naming the migration and statement, if it controls
+  transactions itself (`START TRANSACTION`, `END`, `ABORT`, `ROLLBACK`,
+  `PREPARE TRANSACTION`, `COMMIT PREPARED`, `ROLLBACK PREPARED`, or an
+  unmatched or nested `BEGIN`/`COMMIT`) or contains a statement
+  PostgreSQL cannot run inside a transaction (`CREATE INDEX
+CONCURRENTLY`, `DROP INDEX CONCURRENTLY`, `REINDEX ... CONCURRENTLY`,
+  `VACUUM`, `CREATE DATABASE`, `ALTER SYSTEM`). An exact `BEGIN; ...
+COMMIT;` wrapper around a script is allowed and removed.
+- A value added to an existing enum with `ALTER TYPE ... ADD VALUE`
+  cannot be used later in the same transaction (PostgreSQL error
+  `55P04`; nothing is applied). If the enum type itself is created by
+  a migration in the same deploy, values added to it can be used.
+- Locks are held until the final commit, so long deployments block
+  other sessions. A concurrent deploy waits 10 seconds for the
+  migration lock, then fails.
+- The stored checksum is that of the original migration file.
+- The flag needs a fork schema engine that reports the
+  `applyMigrations.singleTransaction` capability; an older engine fails
+  with an error instead of applying migrations one by one.
+
+## Transaction Access Mode and Deferrability
+
+Interactive and batch `$transaction` calls accept two options besides
+`isolationLevel`, `maxWait` and `timeout`:
+
+```ts
+await prisma.$transaction(
+  async (tx) => {
+    // read-only work
+  },
+  {
+    isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+    accessMode: Prisma.TransactionAccessMode.ReadOnly,
+    deferrable: true,
+  },
+)
+
+await prisma.$transaction([prisma.record.findMany(), prisma.record.count()], {
+  isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+  accessMode: Prisma.TransactionAccessMode.ReadOnly,
+})
+```
+
+- `accessMode` is `ReadWrite` or `ReadOnly`; when unset, the database
+  default applies (read-write). `deferrable` is a boolean.
+- With `@prisma-lossless/adapter-pg`, the whole mode goes into the
+  transaction's single `BEGIN`, for example
+  `BEGIN ISOLATION LEVEL SERIALIZABLE READ ONLY DEFERRABLE`. Without
+  options it sends a plain `BEGIN`. No `SET TRANSACTION` is sent.
+- A write inside a `ReadOnly` transaction fails with PostgreSQL error
+  `25006` (`cannot execute INSERT in a read-only transaction`).
+- `deferrable: true` is accepted only together with an explicit
+  `Serializable` isolation level and `ReadOnly` access mode, which is
+  the only combination where PostgreSQL honors it. Any other
+  combination is rejected with `P2028` (`Invalid transaction mode`)
+  before a connection is used.
+- Other driver adapters reject `ReadOnly` and `deferrable: true` with
+  `P2023` instead of ignoring them; `ReadWrite` and `deferrable: false`
+  are the defaults and are accepted everywhere.
+- Both options are per call only: the `PrismaClient` constructor's
+  `transactionOptions` rejects them, a nested `$transaction` (which
+  reuses the outer transaction) rejects them, and the Accelerate path
+  rejects them.
+- A batch `$transaction` that sets either option always runs in a
+  transaction, even when Prisma would otherwise run its single query
+  without one.
