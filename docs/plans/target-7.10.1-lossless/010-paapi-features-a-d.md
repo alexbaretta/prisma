@@ -2158,7 +2158,7 @@ Post-implementation review (F-2), 2026-12-01 (approved by the user
   epoch, `issuedAt` default equal to the database epoch, raw read)
   passes.
 
-### [ ] Tasklet F-3: Join strategy, nested orderBy \_count
+### [DONE] Tasklet F-3: Join strategy, nested orderBy \_count
 
 ```
 In the join strategy, a nested to-many read ordered by

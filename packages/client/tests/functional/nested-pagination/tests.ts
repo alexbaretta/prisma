@@ -182,11 +182,6 @@ testMatrix.setupTestSuite(
     for (const strategy of STRATEGIES) {
       describe(`relationLoadStrategy ${strategy}`, () => {
         for (const order of orders) {
-          // Upstream bug, not feature B: the join strategy builds a nested `_count` ordering that
-          // references a column of a lateral join that does not exist ("The column `t3.id` does
-          // not exist"). It is reported, not fixed here.
-          if (strategy === 'join' && order.name === '_count of revisions') continue
-
           describe(order.name, () => {
             // Page cases are built after the seed, so they are resolved inside each test.
             for (const pageName of [
@@ -320,8 +315,6 @@ testMatrix.setupTestSuite(
     for (const strategy of STRATEGIES) {
       describe(`distinct, relationLoadStrategy ${strategy}`, () => {
         for (const order of orders) {
-          if (strategy === 'join' && order.name === '_count of revisions') continue
-
           for (const d of distincts) {
             for (const pageName of DISTINCT_PAGES) {
               test(`nested: ${d.name}, ${order.name}, ${pageName}`, async () => {
@@ -369,6 +362,22 @@ testMatrix.setupTestSuite(
         }
       })
     }
+
+    // F-3: the join strategy did not project the key a nested `_count` ordering joins on ("The column
+    // `t3.id` does not exist"); pagination hid it (the primary-key tiebreak projects the key). Every
+    // post has 50 revisions, so the order among them is not checked.
+    test.each(STRATEGIES)('F-3: nested orderBy _count without pagination (%s)', async (strategy) => {
+      const result = await client.author.findMany({
+        orderBy: { id: 'asc' },
+        relationLoadStrategy: strategy,
+        include: { posts: { orderBy: { revisions: { _count: 'desc' } } } },
+      })
+
+      const sorted = (ids: unknown[]) => [...ids].sort((a, b) => ((a as bigint) < (b as bigint) ? -1 : 1))
+      expect(result.map((a) => sorted(a.posts.map((p) => p.id)))).toEqual(
+        authors.map((author) => sorted(childrenOf(author.id).map((p) => p.id))),
+      )
+    })
 
     test('C1: distinct authorId, newest first, in SQL with DISTINCT ON', async () => {
       const result = await client.post.findMany({ distinct: ['authorId'], orderBy: { createdAt: 'desc' } })
