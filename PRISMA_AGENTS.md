@@ -178,8 +178,8 @@ make build-qc-wasm
 Then, back in `prisma` repo:
 
 ```sh
-pnpm upgrade -r @prisma/prisma-schema-wasm@file:$PRISMA_ENGINES_ROOT/target/prisma-schema-wasm
-pnpm upgrade -r @prisma/query-compiler-wasm@file:$PRISMA_ENGINES_ROOT/query-compiler/query-compiler-wasm/pkg
+pnpm upgrade -r @prisma-lossless/prisma-schema-wasm@file:$PRISMA_ENGINES_ROOT/target/prisma-schema-wasm
+pnpm upgrade -r @prisma-lossless/query-compiler-wasm@file:$PRISMA_ENGINES_ROOT/query-compiler/query-compiler-wasm/pkg
 pnpm build
 ```
 

@@ -90,7 +90,7 @@ export class Version implements Command {
       ['Node.js', process.version],
       ['TypeScript', typescriptVersion],
       ['Query Compiler', 'enabled'],
-      ['PSL', `@prisma/prisma-schema-wasm ${wasm.prismaSchemaWasmVersion}`],
+      ['PSL', `@prisma-lossless/prisma-schema-wasm ${wasm.prismaSchemaWasmVersion}`],
       ...schemaEngineRows,
 
       ['Default Engines Hash', enginesVersion],

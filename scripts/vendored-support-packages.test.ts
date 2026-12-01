@@ -63,7 +63,7 @@ describe('findStockOwnedSpecifiers', () => {
   test('ignores externally owned and longer stock package names', () => {
     expect(
       findStockOwnedSpecifiers(
-        `"@prisma/studio-core-licensed" "@prisma/prisma-schema-wasm" "@prisma/client-runtime-utils"`,
+        `"@prisma/studio-core-licensed" "@prisma/schema-engine-wasm" "@prisma/client-runtime-utils"`,
         owned,
       ),
     ).toEqual([])

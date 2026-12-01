@@ -80,8 +80,8 @@ runs:
           ENGINE_PATH=$(cygpath -w "$ENGINE_PATH")
         fi
 
-        pnpm update -r "@prisma/prisma-schema-wasm@$ENGINE_PATH/prisma-schema-wasm"
-        pnpm update -r "@prisma/query-compiler-wasm@$ENGINE_PATH/query-compiler-wasm"
+        pnpm update -r "@prisma-lossless/prisma-schema-wasm@$ENGINE_PATH/prisma-schema-wasm"
+        pnpm update -r "@prisma-lossless/query-compiler-wasm@$ENGINE_PATH/query-compiler-wasm"
         pnpm update -r "@prisma/schema-engine-wasm@$ENGINE_PATH/schema-engine-wasm"
 
     - run: pnpm run build

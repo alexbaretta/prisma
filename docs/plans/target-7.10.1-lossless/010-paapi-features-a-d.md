@@ -573,6 +573,14 @@ Linux build workflow (user approved writing it, 2026-11-30):
   rerun. The bump's own CI run happens on the next push (the push
   trigger fires because the file changes); it also rebuilds
   `d1b3f377`, so its checksums show whether the build reproduces.
+- Follow-up run 46573717138 (push of `a3738c9d02`, actions @v7):
+  both jobs green, zero annotations (Node 20 warning gone). Artifact
+  zips have the same sizes as run 46570988490 (8,896,510 and
+  8,624,085 B) but different zip digests (zip metadata). Downloaded
+  by the user: zip SHA-256s equal the new digests (`f4999f6a…`,
+  `e4d4e0ea…`); both binaries are byte-identical to run 46570988490
+  (`7116e002…f1311f`, `81d8f205…7876ce`) and `build-info.txt` is
+  unchanged, image digests included. The build reproduces.
 
 Post-implementation review (T0a): no engine source changed; every
 artifact comes from upstream's recipes (build scripts, build images,
@@ -599,7 +607,7 @@ Platform requirements (PAAPI session, 2026-11-30):
 - Consequence for T0c: "fail fast when none matches" applies at
   schema-engine invocation, not at install, postinstall or generate.
 
-### [ ] Tasklet T0b: Fork query-compiler and prisma-schema wasm
+### [DONE] Tasklet T0b: Fork query-compiler and prisma-schema wasm
 
 ```
 Package the T0a builds as @prisma-lossless/query-compiler-wasm and
@@ -651,7 +659,8 @@ Pre-implementation review (T0b):
   `packages/*/package.json` names a stock wasm package; `npm publish
 --dry-run` of both packages shows the fork name and version.
 
-T0b changes (uncommitted until the publish below):
+T0b changes (the `prisma-engines` part is committed as `7de76961fb`,
+2026-11-30, so the published packages match a commit):
 
 - `prisma-engines`: `query-compiler/query-compiler-wasm/package.json`
   and `prisma-schema-wasm/package.json` renamed to the fork scope and
@@ -720,12 +729,26 @@ Post-implementation review (T0b):
 - Known regression: `prisma version` PSL line now shows
   `7.10.1-lossless.1` rather than an engines hash; T0d adds an
   explicit fork engine identity.
-- Remaining to complete T0b: the user publishes both packages; the
-  temporary override is removed; `pnpm install` resolves them from the
-  registry and refreshes `pnpm-lock.yaml`; the tests above are rerun;
-  commits in both repos. The `prisma-engines` commit waits until the
-  T0a Linux builds finish, because those builds embed `HEAD` in the
-  engine version.
+- Published by the user, 2026-11-30, from the T0a build output with
+  `npm publish --access public --tag lossless` plus `npm dist-tag add
+... latest` (npm requires a tag for prereleases and 2FA for
+  publishing): `@prisma-lossless/query-compiler-wasm@7.10.1-lossless.1`
+  (shasum `cb646f5f…`) and `@prisma-lossless/prisma-schema-wasm@
+7.10.1-lossless.1` (`703357c1…`), both equal to the locally tested
+  tarballs; dist-tags `latest` and `lossless`.
+- Temporary override removed; `pnpm install` resolves both from the
+  registry. `pnpm-lock.yaml`: the two stock wasm packages are gone, the
+  fork ones carry the published integrity hashes, no scratch paths;
+  one unrelated line records npm's new deprecation notice for the
+  already-locked `@opentelemetry/sdk-trace-base@2.1.0`.
+- Final validation against the registry packages: `pnpm build` 44/44;
+  all 11 bundled CLI wasm files byte-identical to the T0a outputs;
+  `fork-engine-packages` + `vendored-support-packages` 21/21;
+  schema-files-loader 28/28; CLI `Version` 2/2; client 697 passed / 1
+  skipped; internals 152 passed / 2 failed (MySQL, baseline) with
+  getDmmf 17 passed / 2 skipped; lossless-json js_pg 5 passed,
+  js_better_sqlite3 3 passed. Per-run database dropped; Postgres
+  database list unchanged.
 
 ### [ ] Tasklet T0c: Fork schema-engine platform packages
 
