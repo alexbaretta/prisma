@@ -1951,7 +1951,7 @@ Engine release 3 (2026-12-01):
   `nested-pagination` 650/650 and `db-clock` 8/8 on PostgreSQL,
   `db-clock` 1/1 on SQLite.
 
-### [ ] Tasklet Z: Release validation
+### [DONE] Tasklet Z: Release validation
 
 ```
 Rebuild fork engines with all changes, bump to the next fork version,
@@ -1959,6 +1959,58 @@ repo-root pnpm build and pnpm test (environment exceptions recorded),
 engine test suites for touched crates, publish dry run of all fork
 packages including the new engine packages.
 ```
+
+Pre-implementation review (Z), 2026-12-01:
+
+- Problem: the published fork packages are `7.10.1-lossless.1`
+  (without A-C); the tree now carries A-D features and pins engine
+  release 3. npm versions are immutable, so a release needs a new
+  version.
+- Contract: every fork package records one release version, every
+  `@prisma-lossless/*` specifier names it, and the publish script's
+  `--lossless-public-release` argument matches
+  (`validateLosslessPublicPackageMetadata`); engine pins are not fork
+  package versions and stay (`.3` wasm, `.2` schema engine).
+- Change: `7.10.1-lossless.1` becomes `7.10.1-lossless.2` in every
+  file outside `docs/plans` that names it (67 files: package
+  versions and specifiers, the two root publish scripts,
+  MIGRATION_FROM_PRISMA.md's install instructions, CLI and generator
+  test snapshots that print the version, publish script tests); the
+  lockfile follows by `pnpm install`. Plan documents keep their
+  historical `.1` references.
+- Rejected: publishing over `.1` (impossible); bumping only the
+  packages that changed (the validator requires one version across
+  the published graph, and mixed versions would break the documented
+  install line).
+- Validation: no `7.10.1-lossless.1` left outside `docs/plans` and
+  the lockfile's history-free entries; repo-root `pnpm build` and
+  `pnpm test` (environment exceptions recorded against the known
+  baseline); `pnpm publish-lossless-public-dryrun` for all 15
+  packages; engine suites already run for the touched crates
+  (`make test-unit` 1779/0, pedantic clean at `bf05b13f8ca`). The
+  user publishes.
+
+Post-implementation review and evidence (Z), 2026-12-01:
+
+- Applied as reviewed: 67 files (with `perl`, a following digit
+  excluded); the lockfile changes only the 167 fork version lines; no
+  `7.10.1-lossless.1` remains outside `docs/plans`.
+- Repo-root `pnpm build` 44/44. Repo-root `pnpm test` stopped at
+  `adapter-better-sqlite3`; every later package's `test` ran in the
+  same order and environment: all pass (client 716 passed / 1
+  skipped, cli 267, client-engine-runtime 262, query-plan-executor
+  115, generators 50 and 21, all adapters, engines, config, ...)
+  except the recorded exceptions, unchanged: `adapter-better-sqlite3`
+  (upstream `UniqueConstraintViolation` test), internals 2 mysql
+  `createDatabase`, migrate 33 (identical set to the plan 020 run),
+  integration-tests 260 (mysql and mariadb files only).
+- `pnpm publish-lossless-public-dryrun` (argument updated to `.2`):
+  exit 0, all 15 packages at `7.10.1-lossless.2` on the `lossless`
+  tag, then `latest`.
+- Engines: release 3 (`bf05b13f8ca`) for the two wasm packages,
+  validated above; schema engine `7.10.1-lossless.2` unchanged.
+- Pending (user-owned): `pnpm publish-lossless-public` for
+  `7.10.1-lossless.2`.
 
 Open points to settle during the relevant tasklet reviews:
 

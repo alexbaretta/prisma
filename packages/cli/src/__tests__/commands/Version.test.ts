@@ -12,8 +12,8 @@ describe('version', () => {
     const data = await ctx.cli('version')
     expect(data.exitCode).toBe(0)
     expect(cleanSnapshot(data.stdout)).toMatchInlineSnapshot(`
-      "@prisma-lossless/cli    : 7.10.1-lossless.1
-      @prisma-lossless/client : 7.10.1-lossless.1
+      "@prisma-lossless/cli    : 7.10.1-lossless.2
+      @prisma-lossless/client : 7.10.1-lossless.2
       Operating System        : OS
       Architecture            : ARCHITECTURE
       Node.js                 : NODEJS_VERSION

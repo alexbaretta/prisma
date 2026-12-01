@@ -1,6 +1,6 @@
 {
   "name": "@prisma-lossless/studio-core",
-  "version": "7.10.1-lossless.1",
+  "version": "7.10.1-lossless.2",
   "description": "Modular Prisma Studio components",
   "type": "module",
   "sideEffects": false,

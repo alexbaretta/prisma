@@ -1,6 +1,6 @@
 {
   "name": "@prisma-lossless/adapter-mariadb",
-  "version": "7.10.1-lossless.1",
+  "version": "7.10.1-lossless.2",
   "description": "Prisma's driver adapter for \"mariadb\"",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
@@ -36,10 +36,10 @@
   "license": "Apache-2.0",
   "sideEffects": false,
   "dependencies": {
-    "@prisma-lossless/driver-adapter-utils": "7.10.1-lossless.1",
+    "@prisma-lossless/driver-adapter-utils": "7.10.1-lossless.2",
     "mariadb": "3.5.4"
   },
   "devDependencies": {
-    "@prisma-lossless/debug": "7.10.1-lossless.1"
+    "@prisma-lossless/debug": "7.10.1-lossless.2"
   }
 }

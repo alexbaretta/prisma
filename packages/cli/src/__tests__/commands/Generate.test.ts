@@ -62,7 +62,7 @@ describe('using cli', () => {
 
     expect(stdout).toMatchInlineSnapshot(`
       "
-      ✔ Generated Prisma Client (v7.10.1-lossless.1) to ./generated/client in XXXms
+      ✔ Generated Prisma Client (v7.10.1-lossless.2) to ./generated/client in XXXms
 
       Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
 
@@ -82,7 +82,7 @@ describe('using cli', () => {
 
     expect(stdout).toMatchInlineSnapshot(`
       "
-      ✔ Generated Prisma Client (v7.10.1-lossless.1) to ./prisma/client in XXXms
+      ✔ Generated Prisma Client (v7.10.1-lossless.2) to ./prisma/client in XXXms
 
       Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
 
@@ -102,7 +102,7 @@ describe('using cli', () => {
 
     expect(stdout).toMatchInlineSnapshot(`
       "
-      ✔ Generated Prisma Client (v7.10.1-lossless.1) to ./generated/client in XXXms
+      ✔ Generated Prisma Client (v7.10.1-lossless.2) to ./generated/client in XXXms
 
       Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
 
@@ -126,7 +126,7 @@ describe('using cli', () => {
 
     expect(stdout).toMatchInlineSnapshot(`
       "
-      ✔ Generated Prisma Client (v7.10.1-lossless.1) to ./generated/client in XXXms
+      ✔ Generated Prisma Client (v7.10.1-lossless.2) to ./generated/client in XXXms
 
       Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
 
@@ -150,7 +150,7 @@ describe('using cli', () => {
 
     expect(stdout).toMatchInlineSnapshot(`
       "
-      ✔ Generated Prisma Client (v7.10.1-lossless.1) to ./generated/client in XXXms
+      ✔ Generated Prisma Client (v7.10.1-lossless.2) to ./generated/client in XXXms
 
       Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
 
@@ -178,7 +178,7 @@ describe('using cli', () => {
 
     expect(stdout).toMatchInlineSnapshot(`
       "
-      ✔ Generated Prisma Client (v7.10.1-lossless.1) to <output> in XXXms
+      ✔ Generated Prisma Client (v7.10.1-lossless.2) to <output> in XXXms
 
       Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
 
@@ -271,7 +271,7 @@ it('should hide hints with --no-hints', async () => {
 
   expect(data.stdout).toMatchInlineSnapshot(`
     "
-    ✔ Generated Prisma Client (v7.10.1-lossless.1) to ./generated/client in XXXms
+    ✔ Generated Prisma Client (v7.10.1-lossless.2) to ./generated/client in XXXms
     "
   `)
   expect(data.stderr).toMatchInlineSnapshot(`
@@ -442,7 +442,7 @@ describe('--schema from project directory', () => {
 
     expect(result).toMatchInlineSnapshot(`
       "
-      ✔ Generated Prisma Client (v7.10.1-lossless.1) to ./@prisma-lossless/client in XXXms
+      ✔ Generated Prisma Client (v7.10.1-lossless.2) to ./@prisma-lossless/client in XXXms
 
       Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
 
@@ -465,7 +465,7 @@ describe('--schema from project directory', () => {
 
     expect(output).toMatchInlineSnapshot(`
       "
-      ✔ Generated Prisma Client (v7.10.1-lossless.1) to ./@prisma-lossless/client in XXXms
+      ✔ Generated Prisma Client (v7.10.1-lossless.2) to ./@prisma-lossless/client in XXXms
 
       Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
 
@@ -520,7 +520,7 @@ describe('--schema from parent directory', () => {
 
     expect(result).toMatchInlineSnapshot(`
       "
-      ✔ Generated Prisma Client (v7.10.1-lossless.1) to ./subdirectory/@prisma-lossless/client in XXXms
+      ✔ Generated Prisma Client (v7.10.1-lossless.2) to ./subdirectory/@prisma-lossless/client in XXXms
 
       Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
 
@@ -548,7 +548,7 @@ describe('--schema from parent directory', () => {
 
     expect(result).toMatchInlineSnapshot(`
       "
-      ✔ Generated Prisma Client (v7.10.1-lossless.1) to ./subdirectory/@prisma-lossless/client in XXXms
+      ✔ Generated Prisma Client (v7.10.1-lossless.2) to ./subdirectory/@prisma-lossless/client in XXXms
 
       Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
 
@@ -577,7 +577,7 @@ describe('--schema from parent directory', () => {
 
     expect(result).toMatchInlineSnapshot(`
       "
-      ✔ Generated Prisma Client (v7.10.1-lossless.1) to ./generated/client in XXXms
+      ✔ Generated Prisma Client (v7.10.1-lossless.2) to ./generated/client in XXXms
 
       Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
 
@@ -594,9 +594,9 @@ describe('--schema from parent directory', () => {
 
     expect(result).toMatchInlineSnapshot(`
       "
-      ✔ Generated Prisma Client (v7.10.1-lossless.1) to ./generated/client in XXXms
+      ✔ Generated Prisma Client (v7.10.1-lossless.2) to ./generated/client in XXXms
 
-      ✔ Generated Prisma Client (v7.10.1-lossless.1) to ./generated/client_3 in XXXms
+      ✔ Generated Prisma Client (v7.10.1-lossless.2) to ./generated/client_3 in XXXms
 
       Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
 

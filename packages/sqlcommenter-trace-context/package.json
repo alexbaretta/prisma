@@ -1,6 +1,6 @@
 {
   "name": "@prisma-lossless/sqlcommenter-trace-context",
-  "version": "7.10.1-lossless.1",
+  "version": "7.10.1-lossless.2",
   "description": "W3C Trace Context (traceparent) plugin for Prisma SQL commenter",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
@@ -36,7 +36,7 @@
   ],
   "sideEffects": false,
   "devDependencies": {
-    "@prisma-lossless/instrumentation-contract": "7.10.1-lossless.1",
-    "@prisma-lossless/sqlcommenter": "7.10.1-lossless.1"
+    "@prisma-lossless/instrumentation-contract": "7.10.1-lossless.2",
+    "@prisma-lossless/sqlcommenter": "7.10.1-lossless.2"
   }
 }
