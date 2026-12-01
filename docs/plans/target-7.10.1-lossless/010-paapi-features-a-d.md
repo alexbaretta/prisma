@@ -1616,7 +1616,95 @@ no timestamp parameter is bound. Document rounding and JSON-string
 time zone behavior.
 ```
 
-### [ ] Tasklet B-1: Per-parent window for one-to-many (Rust)
+Review and status (A-3 and A-4), 2026-12-01:
+
+- Process note: this review was written after the code, not before;
+  the design followed the A-1/A-2 review.
+- Problem: the client must send the clock only for real `DbClock`
+  values, bind its offset, and type it only where the engine accepts it.
+- Layers: `DbClock` (immutable, no `toJSON`, finite offsets) and
+  `dbClock()` in client-runtime-utils, re-exported by the client
+  runtime and as `Prisma.dbClock` / `Prisma.DbClock` by both
+  generators; the serializer emits the tag only for instances (a plain
+  object with `$type` is sent as `Raw`); the parameterizer binds the
+  offset as a `Float` placeholder (unknown tags are otherwise opaque, so
+  every offset would compile its own plan); the json-protocol type; the
+  generators map the DMMF scalar `DbClock` (A-1) to the runtime type, so
+  the typings come from the engine's single accept list.
+- Rejected: a TypeScript accept list (second source of truth); a
+  `toJSON` on `DbClock` (it would make `InputJsonValue` accept it).
+- Evidence (local engines `7.10.1-lossless.3` built from
+  `825b89b6d37`, uncommitted `pnpm-workspace.yaml` override):
+  `DbClock` unit tests 9/9; serializer 65/65 (bare, offset, spoofed
+  object sent as `Raw`); parameterizer 110/110 (offset bound, bare clock
+  unchanged, one shape for every offset); client 715 passed / 1
+  skipped; client-engine-runtime 262/262; generators 50/50 and 21/21;
+  internals: the DMMF size snapshots (chinook, odoo) grow by the
+  `DbClock` references and are updated, 2 mysql failures (baseline);
+  cli: only `Version` differs (the schema wasm now reports commit
+  `825b89b...` while `enginesVersion` is the schema engine's
+  `03842a04...`; settled at the release).
+- A-4 functional suite `db-clock` (PostgreSQL 7/7, SQLite 1/1, both
+  variants type-check): A1 filters on `timestamptz` and `timestamp`,
+  no timestamp parameter bound; A2 measured in SQL (`expiresAt`,
+  `seenAt` 900 s after `issuedAt`); A3; A4 including the cast error;
+  A5; A7 (1 and 1, where `now()` would give 0); A6 at runtime and as
+  `@ts-expect-error`; SQLite refused at build time.
+- Found, not changed: adapter-pg reads `timestamptz` correctly only in
+  UTC sessions (`normalize_timestamptz` replaces any offset with
+  `+00:00`; upstream code). On this machine (server `TimeZone`
+  America/Los_Angeles) `issuedAt` reads 8 h early; A2 therefore
+  measures the stored values in SQL. `column > clock_timestamp()`
+  cannot use an index (volatile; sequential scan), while
+  `(SELECT clock_timestamp())` can (InitPlan, once per statement,
+  after the snapshot). The spec mandates the bare form; documented.
+- Status: done in the working tree, not committed: it passes only with
+  the local engine override. Committed after the engine release.
+
+Pre-implementation review (B-1 and B-2), 2026-12-01 (process note:
+recorded during implementation; the design below was settled and
+reviewed before the code was written):
+
+- Problem: a nested one-to-many read with `take`/`skip`/`cursor` under
+  several parents fetches every child and paginates per parent in the
+  client (`process` with `linkingFields`).
+- Contract: per parent, exactly the rows the in-memory step keeps
+  (order, cursor position, skip, |take|, negative take), with the full
+  primary key as the final tiebreak; no other child row transferred.
+- Oracle first: the functional suite `nested-pagination` (seed per the
+  spec plus ties, a nullable order column, a non-primary unique cursor,
+  every value type, an implicit m2m, the composite-key `Revision`)
+  checks every query against a JavaScript reference of the in-memory
+  semantics. Run on the A build (in-memory pagination) it matches on
+  every tie-free case under both strategies; ties differ (today's order
+  among ties is arbitrary) and the row bounds fail, as expected.
+- Layer: `sql-query-builder::per_parent` wraps the query's own select
+  (`read::unordered_select`, refactored out of `into_select`: same
+  joins, filter, parent link and cursor condition) as
+  `(SELECT ..., ROW_NUMBER() OVER (PARTITION BY fk ORDER BY order, pk)
+AS rn ...) AS w`; without a cursor `skip < rn <= skip + |take|`; with
+  a cursor an inner join with the cursor row's own `(fk, rn)` and
+  `c.rn + skip <= rn < c.rn + skip + |take|` (the cursor row has one
+  parent, so other parents return nothing; quaint has no `CASE` or
+  window aggregate, so no per-partition `MAX`). Outer `ORDER BY fk, rn`
+  (`rn DESC` for a negative take: the window counts in the reversed
+  order). A `QueryBuilder::build_get_records_per_parent` method; the
+  compiler uses it on PostgreSQL for one-to-many children whenever
+  pagination would otherwise run in memory (several parents, or an
+  unstable or null cursor), without `distinct` (C-2) or m2m.
+- Join strategy: nested take/skip are already `LIMIT`/`OFFSET` in the
+  lateral join; a nested cursor already falls back to the query
+  strategy, which now lands on this SQL path (B-2 for join).
+- Rejected: per-parent `LATERAL ... LIMIT` for the query strategy
+  (needs a parent row source the child query does not have); a
+  `QueryArguments` field (would travel through every builder); keeping
+  the cursor search in memory (transfers rows).
+- Validation: query-compiler snapshots for take/skip, negative take,
+  cursor, unique cursor with skip, and the two existing nested
+  pagination snapshots; the functional suite with exact row bounds;
+  workspace unit tests; pedantic.
+
+### [DONE] Tasklet B-1: Per-parent window for one-to-many (Rust)
 
 ```
 For query-strategy nested one-to-many reads on PostgreSQL with take,
@@ -1629,7 +1717,7 @@ tiebreak. Relation and _count orderBy stay in the inner query. m2m
 unchanged. Applies to findFirst parents too. Snapshots.
 ```
 
-### [ ] Tasklet B-2: Per-parent cursor (Rust)
+### [DONE] Tasklet B-2: Per-parent cursor (Rust)
 
 ```
 Keep the cursor condition in the inner query and add
@@ -1640,6 +1728,38 @@ whole-query fallback where possible; any remaining fallback must land
 on the B-1/B-2 SQL path so no child row is discarded in memory. B-3
 row-count bounds hold under both strategies. Tests.
 ```
+
+Post-implementation review and evidence (B-1 and B-2), 2026-12-01:
+
+- Done as reviewed, plus: the join strategy also orders a paginated
+  nested read on PostgreSQL by the primary key last (lateral
+  `ORDER BY ..., pk LIMIT/OFFSET`); without it ties made pages
+  non-deterministic under `join` (13 suite failures, all ties). The
+  "primary key fields not already ordered by" rule is one helper
+  (`ordering::primary_key_tiebreak`) used by both paths.
+- Review: the window reuses the query's own select (no second filter,
+  join or cursor builder); `IN` chunking still splits parents only;
+  with a cursor the query is not chunkable (as before), so the
+  repeated parent list is safe.
+- Evidence (local wasm, sha256 of the built, installed and client
+  runtime copies equal): `nested-pagination` all pass under query and
+  join strategies (7 orderings incl. ties, nullable, relation and
+  `_count` x 13 pagination forms incl. negative take, skip past the
+  end, cursor by id and by `slug`, cursor in another parent's
+  children, cursor with negative take; exact transferred-row bounds;
+  B4 depth 2; B5 findFirst and findUnique; all value types; implicit
+  m2m unchanged; a unique parent with a tie ordering and a cursor), 177
+  tests; `db-clock` still 8/8; engine `make test-unit` 1779/0 and
+  `make pedantic` clean. Engine commit `f438bc49584`. query-compiler snapshots: the
+  two existing nested-pagination snapshots lose their `process` step,
+  6 new snapshots (take/skip, negative take, cursor, unique cursor
+  with skip, join-strategy tiebreak).
+- Found, not fixed (upstream): the join strategy fails on a nested
+  `orderBy: { relation: { _count } }` ("column t3.id does not exist");
+  the suite skips that combination with a comment.
+- Report: PostgreSQL sorts a parent's whole partition (1,005 rows read
+  and sorted) but stops the window early (run condition), so only the
+  page leaves the database; the spec bounds transferred rows.
 
 ### [ ] Tasklet B-3: Nested pagination functional tests
 
