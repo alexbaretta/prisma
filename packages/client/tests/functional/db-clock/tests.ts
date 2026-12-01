@@ -44,6 +44,10 @@ testMatrix.setupTestSuite(
 
     beforeEach(async () => {
       await prisma.token.deleteMany()
+      if (provider === Providers.POSTGRESQL) {
+        // @ts-test-if: provider === Providers.POSTGRESQL
+        await prisma.holder.deleteMany()
+      }
     })
 
     describeIf(provider === Providers.POSTGRESQL)('PostgreSQL', () => {
@@ -185,6 +189,42 @@ testMatrix.setupTestSuite(
         expect(counts).toEqual([1, 1])
       })
 
+      test('A8: one statement reads the clock once, for every row it touches', async () => {
+        await prisma.token.createMany({
+          data: Array.from({ length: 5000 }, () => ({ expiresAt: new Date(0), doc })),
+        })
+
+        const updated = await prisma.token.updateMany({
+          where: { expiresAt: { lt: Prisma.dbClock() } },
+          data: { expiresAt: Prisma.dbClock(), seenAt: Prisma.dbClock() },
+        })
+
+        // `timestamptz(6)`: a clock read per row would give many distinct microsecond stamps.
+        const [stamps] = await prisma.$queryRawUnsafe<{ expires: number; seen: number }[]>(
+          `SELECT COUNT(DISTINCT "expiresAt")::int AS "expires", COUNT(DISTINCT "seenAt")::int AS "seen" FROM "Token"`,
+        )
+        expect(updated.count).toBe(5000)
+        expect(stamps).toEqual({ expires: 1, seen: 1 })
+      })
+
+      test('A9: a filter on the clock can use an index on the column', async () => {
+        await logged.token.findMany({ where: { expiresAt: { gt: Prisma.dbClock() } } })
+        const [query] = events.filter((event) => event.query.includes('"expiresAt" >'))
+        expect(query).toBeDefined()
+
+        const plan = await prisma.$transaction(async (tx) => {
+          // On a near-empty table the planner prefers a sequential scan; forbid it to see whether an
+          // index condition is possible at all.
+          await tx.$executeRawUnsafe('SET LOCAL enable_seqscan = off')
+          return tx.$queryRawUnsafe<{ 'QUERY PLAN': string }[]>(
+            `EXPLAIN ${query.query}`,
+            ...(JSON.parse(query.params) as unknown[]),
+          )
+        })
+        const text = plan.map((row) => row['QUERY PLAN']).join('\n')
+        expect(text).toMatch(/Index Cond: \(.*"?expiresAt"? >/)
+      })
+
       test('F-2: a session outside UTC reads and writes timestamptz instants unchanged', async () => {
         const losAngeles = newPrismaClient({
           adapter: new PrismaPg({ connectionString: info.databaseUrl, options: '-c TimeZone=America/Los_Angeles' }),
@@ -215,6 +255,78 @@ testMatrix.setupTestSuite(
         } finally {
           await losAngeles.$disconnect()
         }
+      })
+
+      // F-1: the clock's statement-level CTE in every statement shape that can carry a clock.
+      test('F-1: every statement shape runs with the clock', async () => {
+        const clock = Prisma.dbClock()
+        const later = Prisma.dbClock().plusSeconds(3600)
+
+        // @ts-test-if: provider === Providers.POSTGRESQL
+        const holder = await prisma.holder.create({ data: { name: 'h' } })
+        await prisma.token.createMany({
+          data: [
+            { expiresAt: later, seenAt: clock, doc, holderId: holder.id },
+            { expiresAt: Prisma.dbClock().minusSeconds(3600), doc, holderId: holder.id },
+            { expiresAt: later, doc },
+          ],
+        })
+        const created = await prisma.token.upsert({
+          where: { id: 0n },
+          create: { expiresAt: later, seenAt: clock, doc },
+          update: { seenAt: clock },
+        })
+        const updated = await prisma.token.upsert({
+          where: { id: created.id },
+          create: { expiresAt: later, doc },
+          update: { seenAt: clock, expiresAt: later },
+        })
+        expect(updated.id).toBe(created.id)
+        await prisma.token.update({ where: { id: created.id }, data: { seenAt: Prisma.dbClock().plusSeconds(1) } })
+
+        const groups = await prisma.token.groupBy({
+          by: ['holderId'],
+          having: { expiresAt: { _max: { gt: clock } } },
+          orderBy: { holderId: 'asc' },
+        })
+        expect(groups.map((g) => g.holderId)).toEqual([holder.id, null])
+
+        // @ts-test-if: provider === Providers.POSTGRESQL
+        const holders = await prisma.holder.findMany({ where: { tokens: { some: { expiresAt: { lt: clock } } } } })
+        expect(holders.map((h) => h.id)).toEqual([holder.id])
+
+        for (const relationLoadStrategy of ['join', 'query'] as const) {
+          // @ts-test-if: provider === Providers.POSTGRESQL
+          const [withTokens] = await prisma.holder.findMany({
+            relationLoadStrategy,
+            include: { tokens: { where: { expiresAt: { gt: clock } }, orderBy: { id: 'asc' } } },
+          })
+          expect(withTokens.tokens).toHaveLength(1)
+        }
+
+        // A nested cursor page (the per-parent window repeats the filter) and a top-level distinct.
+        const [first] = await prisma.token.findMany({ where: { holderId: holder.id }, orderBy: { id: 'asc' } })
+        // @ts-test-if: provider === Providers.POSTGRESQL
+        const [paged] = await prisma.holder.findMany({
+          include: {
+            tokens: {
+              where: { expiresAt: { gt: Prisma.dbClock().minusSeconds(7200) } },
+              cursor: { id: first.id },
+              take: 5,
+            },
+          },
+        })
+        expect(paged.tokens).toHaveLength(2)
+        const distinct = await prisma.token.findMany({
+          where: { expiresAt: { gt: clock } },
+          distinct: ['holderId'],
+          orderBy: { id: 'desc' },
+          take: 5,
+        })
+        expect(distinct).toHaveLength(2)
+
+        const deleted = await prisma.token.deleteMany({ where: { expiresAt: { lt: clock } } })
+        expect(deleted.count).toBe(1)
       })
 
       test('the clock survives the argument copy made for query extensions', async () => {

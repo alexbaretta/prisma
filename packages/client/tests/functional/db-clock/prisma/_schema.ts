@@ -13,8 +13,16 @@ model Token {
   expiresAt DateTime  @db.Timestamptz(6)
   seenAt    DateTime?
   doc       Json
+  holderId  BigInt?
+  holder    Holder?   @relation(fields: [holderId], references: [id])
 
   @@index([expiresAt])
+}
+
+model Holder {
+  id     BigInt  @id @default(autoincrement())
+  name   String
+  tokens Token[]
 }`
       : `
 model Token {
@@ -27,7 +35,8 @@ model Token {
 
   return /* Prisma */ `
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["relationJoins"]
 }
 
 datasource db {

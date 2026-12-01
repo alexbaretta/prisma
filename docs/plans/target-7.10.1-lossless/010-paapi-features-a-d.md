@@ -2020,7 +2020,7 @@ Order: F-1, F-2, F-3, then one engine release (`7.10.1-lossless.4` of
 the two wasm packages, user-published), the pin, and a fork release
 validation as in Z. Each fix starts with a test that fails before it.
 
-### [ ] Tasklet F-1: One database clock per statement
+### [DONE] Tasklet F-1: One database clock per statement
 
 ```
 Render every DbClock in a PostgreSQL statement as a read of one

@@ -134,8 +134,13 @@ await prisma.token.findMany({
   `path` is refused.
 - PostgreSQL only: SQLite, MySQL, SQL Server and CockroachDB refuse the
   clock when the query is built.
-- `clock_timestamp()` is volatile, so PostgreSQL does not use an index
-  for `column > clock_timestamp()` (a sequential scan), unlike `now()`.
+- One instant per SQL statement: the statement defines
+  `WITH "__prisma_clock" AS (SELECT clock_timestamp() AS "statement_timestamp")` and
+  every clock in it reads that value, so all rows an `updateMany` stamps
+  get the same time and a filter on the clock can use an index on the
+  column. An operation that runs several statements (an upsert, nested
+  writes, a `createMany` split into batches) reads the clock once per
+  statement.
 
 ## Pagination and `distinct` in SQL
 
