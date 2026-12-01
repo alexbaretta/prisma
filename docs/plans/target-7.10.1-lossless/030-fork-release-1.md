@@ -116,7 +116,7 @@ Evidence (R-1), 2026-12-01, tree `aabebf18da` plus this plan:
   placeholder (the script fills it only for the stock name `prisma`);
   `7.8.0-lossless.17` shipped the same, and no source reads it.
 
-### [ ] Tasklet R-2: Publish (user)
+### [DONE] Tasklet R-2: Publish (user)
 
 ```
 The user runs pnpm run publish-lossless-public in their terminal.
@@ -127,7 +127,15 @@ by rerunning the same command (already-published versions are
 skipped); never republish a version with different bytes.
 ```
 
-### [ ] Tasklet R-3: Registry smoke test
+Evidence (R-2), 2026-12-01: the user ran `pnpm run
+publish-lossless-public` from `df5c3ba37f` (02:23-02:35, npm browser
+approval per package and per dist-tag). The script's own dry run
+passed, all 15 reported `Published package`, all 15 `+latest`. Registry
+check: all 15 at `7.10.1-lossless.1`, `latest` and `lossless` both on
+it. `client` (27 MB) and `studio-core` returned 404 for a few minutes
+after publishing (registry propagation), then resolved.
+
+### [DONE] Tasklet R-3: Registry smoke test
 
 ```
 In a scratch project outside the repo, install @prisma-lossless/cli,
@@ -161,6 +169,33 @@ correction (`55P04`; enum created in the same deploy is allowed);
 `deferrable: false` accepted); the nested-transaction and constructor
 refusals; E-2a's batch rule. The guide is in no release tarball (R-1
 extraction), so R-1's dry-run evidence stands; docs-only, so no build.
+
+Evidence (R-3), 2026-12-01, scratch project outside the repository:
+
+- `npm install` from `registry.npmjs.org` only of
+  `@prisma-lossless/cli`, `client` and `adapter-pg` at
+  `7.10.1-lossless.1` (the first attempt failed on a network timeout
+  fetching `react-dom`; the retry passed).
+  Installed: the fork packages at `.1`,
+  `schema-engine-darwin-arm64@7.10.1-lossless.2`; no stock `@prisma/*`.
+- Published bytes: the cli's `prisma_schema_build_bg.wasm` and
+  PostgreSQL query compiler match the fork engine packages
+  (`98162069ca7d1c7f`, `aa7179bb46a13f6a`).
+- `prisma-lossless --version`: cli and client `7.10.1-lossless.1`; PSL
+  `@prisma-lossless/prisma-schema-wasm 7.10.1-lossless.2`; schema
+  engine `schema-engine-cli 03842a04...` from
+  `@prisma-lossless/schema-engine-darwin-arm64`.
+- Database `prisma_test_db-69551-20261201-101155-r3`:
+  `migrate deploy --single-transaction` applied `001_init` and
+  `002_add_note`; adding `003_extra` (valid) and `004_broken` (missing
+  table) failed with P3901, rolled back (no `Extra` table, still two
+  history rows); replacing 004 with `CREATE INDEX CONCURRENTLY` was
+  refused with P3902 before anything ran.
+- Generated client with `@prisma-lossless/adapter-pg`: lossless JSON
+  round trip (`9007199254740993`); Serializable/ReadOnly/deferrable
+  reports `serializable`/`on`/`on`; a write in a ReadOnly transaction
+  fails with 25006, interactive and one-query batch; deferrable with
+  ReadWrite fails with P2028; no stray rows.
 
 ## 5. Acceptance criteria
 
