@@ -88,6 +88,12 @@ export namespace EngineArgs {
   export interface ApplyMigrationsInput {
     migrationsList: MigrateTypes.MigrationList
     filters: MigrateTypes.SchemaFilter
+    /**
+     * Prisma Lossless fork: apply all pending migrations and their history rows in
+     * one transaction (PostgreSQL only). Requires the engine capability
+     * `applyMigrations.singleTransaction`.
+     */
+    singleTransaction?: boolean
   }
 
   export interface CreateMigrationInput {

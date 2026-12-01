@@ -35,9 +35,11 @@ ${bold('Usage')}
 
 ${bold('Options')}
 
-  -h, --help   Display this help message
-    --config   Custom path to your Prisma config file
-    --schema   Custom path to your Prisma schema
+             -h, --help   Display this help message
+               --config   Custom path to your Prisma config file
+               --schema   Custom path to your Prisma schema
+   --single-transaction   Apply all pending migrations and their history in one
+                          transaction: all of them, or none (PostgreSQL only)
 
 ${bold('Examples')}
 
@@ -46,6 +48,21 @@ ${bold('Examples')}
 
   Specify a schema
   ${dim('$')} ${cliCommand} migrate deploy --schema=./schema.prisma
+
+  Apply all pending migrations atomically
+  ${dim('$')} ${cliCommand} migrate deploy --single-transaction
+
+${bold('Single transaction')}
+
+  Without the flag, each migration statement commits on its own.
+  With it, nothing is applied unless every pending migration succeeds.
+  Scripts that control transactions or contain statements PostgreSQL cannot
+  run in a transaction (e.g. CREATE INDEX CONCURRENTLY, VACUUM) are refused
+  before anything runs; an exact BEGIN ... COMMIT wrapper is allowed.
+  A value added to an existing enum with ALTER TYPE ... ADD VALUE cannot be
+  used later in the same transaction. Locks are held until the end, so long deployments
+  block other sessions. A concurrent deploy waits 10 seconds for the
+  migration lock, then fails.
 
 `)
 }
@@ -65,6 +82,7 @@ export class MigrateDeploy implements Command {
         '-h': '--help',
         '--schema': String,
         '--config': String,
+        '--single-transaction': Boolean,
         '--telemetry-information': String,
       },
       false,
@@ -87,6 +105,16 @@ export class MigrateDeploy implements Command {
     })
     const { migrationsDirPath } = inferDirectoryConfig(schemaContext, config)
 
+    const singleTransaction = args['--single-transaction'] === true
+    if (singleTransaction) {
+      const provider = getSchemaDatasourceProvider(schemaContext)
+      if (provider !== 'postgresql') {
+        throw new Error(
+          `--single-transaction is supported only for PostgreSQL, not for \`${provider}\`. Nothing was applied.`,
+        )
+      }
+    }
+
     const cmd = `${this.cliCommand} migrate deploy`
     const validatedConfig = validatePrismaConfigWithDatasource({ config, command: cmd })
 
@@ -107,6 +135,16 @@ export class MigrateDeploy implements Command {
       schemaFilter,
       extensions: config['extensions'],
     })
+
+    if (singleTransaction) {
+      try {
+        // Fail before any side effect if the engine cannot honor the flag.
+        await migrate.assertSchemaEngineCapability('applyMigrations.singleTransaction')
+      } catch (error) {
+        await migrate.stop()
+        throw error
+      }
+    }
 
     try {
       // Automatically create the database if it doesn't exist
@@ -139,7 +177,7 @@ export class MigrateDeploy implements Command {
     let migrationIds: string[]
     try {
       process.stdout.write('\n') // empty line
-      const { appliedMigrationNames } = await migrate.applyMigrations()
+      const { appliedMigrationNames } = await migrate.applyMigrations({ singleTransaction })
       migrationIds = appliedMigrationNames
     } finally {
       // Stop engine

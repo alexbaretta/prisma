@@ -1,5 +1,12 @@
 import { SchemaEngineConfigInternal } from '@prisma-lossless/config'
-import { MigrateTypes, SchemaContext, toSchemasContainer } from '@prisma-lossless/internals'
+import {
+  assertForkCapability,
+  type ForkEngineCapability,
+  ForkEngineIdentityError,
+  MigrateTypes,
+  SchemaContext,
+  toSchemasContainer,
+} from '@prisma-lossless/internals'
 
 import { Extension } from './extensions'
 import type { SchemaEngine } from './SchemaEngine'
@@ -172,15 +179,41 @@ export class Migrate {
     })
   }
 
-  public async applyMigrations(): Promise<EngineResults.ApplyMigrationsOutput> {
+  /**
+   * Applies the pending migrations. With `singleTransaction` (Prisma Lossless
+   * fork), all pending migrations and their history rows commit together or not
+   * at all; the schema engine must report the capability, otherwise this throws
+   * before the engine is asked to apply anything.
+   */
+  public async applyMigrations(
+    options: { singleTransaction?: boolean } = {},
+  ): Promise<EngineResults.ApplyMigrationsOutput> {
     if (!this.migrationsDirectoryPath) throw new Error('this.migrationsDirectoryPath is undefined')
+
+    if (options.singleTransaction) {
+      await this.assertSchemaEngineCapability('applyMigrations.singleTransaction')
+    }
 
     const migrationsList = await listMigrations(this.migrationsDirectoryPath, this.shadowDbInitScript)
 
     return this.engine.applyMigrations({
       migrationsList,
       filters: this.schemaFilter,
+      ...(options.singleTransaction ? { singleTransaction: true } : {}),
     })
+  }
+
+  /**
+   * Prisma Lossless fork: throws unless the schema engine is a fork build that
+   * supports `capability`. A stock engine would silently ignore fork-only input.
+   */
+  public async assertSchemaEngineCapability(capability: ForkEngineCapability): Promise<void> {
+    if (!this.engine.getForkIdentity) {
+      throw new ForkEngineIdentityError(
+        `This schema engine does not report a Prisma Lossless identity, so \`${capability}\` is not available.`,
+      )
+    }
+    assertForkCapability(await this.engine.getForkIdentity(), capability, 'The schema engine')
   }
 
   public async evaluateDataLoss(): Promise<EngineResults.EvaluateDataLossOutput> {

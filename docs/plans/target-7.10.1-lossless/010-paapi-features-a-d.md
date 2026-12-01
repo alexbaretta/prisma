@@ -1283,7 +1283,7 @@ drops and creates databases named after test functions):
   `postgresql` and with `sqlite` only (no warnings); `cargo fmt` and
   clippy `-D warnings` clean for the touched crates.
 
-### [ ] Tasklet D-3: migrate deploy --single-transaction (TS)
+### [DONE] Tasklet D-3: migrate deploy --single-transaction (TS)
 
 ```
 Add --single-transaction to MigrateDeploy (args, help, completion),
