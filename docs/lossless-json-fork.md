@@ -137,6 +137,30 @@ await prisma.token.findMany({
 - `clock_timestamp()` is volatile, so PostgreSQL does not use an index
   for `column > clock_timestamp()` (a sequential scan), unlike `now()`.
 
+## Pagination and `distinct` in SQL
+
+On PostgreSQL the fork pages nested to-many reads and applies `distinct`
+in the database instead of fetching every row and filtering in the
+client:
+
+- Nested `take`, `skip` and `cursor` on one-to-many relations are
+  applied per parent with a `ROW_NUMBER()` window, so only each
+  parent's page leaves the database.
+- `distinct` runs as `DISTINCT ON` below the same window, at top level
+  and nested, with any `orderBy`, `cursor`, `skip` and `take`. The
+  `nativeDistinct` preview feature no longer changes anything on
+  PostgreSQL. Under `relationLoadStrategy: 'join'`, a `distinct` whose
+  `orderBy` does not start with the distinct fields makes the whole
+  query use the `query` strategy.
+- Results are the rows Prisma's in-memory processing keeps (the cursor
+  condition, then the first row per distinct key, then the cursor
+  position, `skip` and `take`), with the primary key appended as the
+  final tiebreak, so rows with equal sort keys always come back in the
+  same order.
+- Still processed in the client: `distinct` on `@db.Json` or `@db.Xml`
+  fields (PostgreSQL cannot compare them) and nested reads through
+  implicit many-to-many relations. Other providers are unchanged.
+
 ## Single-Transaction `migrate deploy`
 
 ```sh

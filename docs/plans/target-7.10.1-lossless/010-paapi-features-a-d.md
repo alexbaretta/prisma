@@ -1762,7 +1762,7 @@ Post-implementation review and evidence (B-1 and B-2), 2026-12-01:
   and sorted) but stops the window early (run condition), so only the
   page leaves the database; the spec bounds transferred rows.
 
-### [ ] Tasklet B-3: Nested pagination functional tests
+### [DONE] Tasklet B-3: Nested pagination functional tests
 
 ```
 Add a row-counting wrapper around the pg driver adapter for tests.
@@ -1887,12 +1887,37 @@ Post-implementation review (C-1 and C-2), 2026-12-01:
   `make test-unit` 1779/0 (`CLICOLOR_FORCE=1`), `make pedantic`
   clean. Engine commit `bf05b13f8ca`.
 
-### [ ] Tasklet C-3: Distinct functional tests
+### [DONE] Tasklet C-3: Distinct functional tests
 
 ```
 C1-C3 with transferred-row bounds, plus one test per orderBy form
 and distinct with cursor, under query and join strategies.
 ```
+
+Review and status (B-3 and C-3), 2026-12-01:
+
+- One suite, `nested-pagination`, holds both tasklets (shared seed,
+  reference and counting adapter), committed together.
+- Counting adapter: wraps the pg driver adapter and records every
+  query's SQL, columns and row count; bounds count rows carrying the
+  `slug` column (child rows), so parent queries do not count.
+- Reference: Prisma's in-memory semantics per parent with the primary
+  key as the final tiebreak: the SQL cursor condition (rows ordered
+  before the cursor row are gone; its ties stay, and on a nullable
+  ordering field every NULL row stays, all rows when the cursor value
+  is NULL), the first row per distinct key, the cursor row's
+  position (no rows when it is gone), skip, take, negative take.
+- One-off comparison against stock 7.10.1 (amendment 16): replaced by
+  the baseline runs recorded in the B and C reviews (the suite on the
+  A and B builds, whose pagination and distinct still ran in memory).
+  B: every tie-free case matched. C: every tie-free case matched except
+  join-strategy pages without `orderBy` but with pagination, where the
+  test wrongly expected the native distinct order (the implicit
+  `orderBy id` makes Prisma use the query strategy; corrected); the
+  transferred-row bounds and C1's `DISTINCT ON` check failed there, as
+  expected before C.
+- Evidence: see "Engine release 3" (650/650 against the registry
+  packages).
 
 Engine release 3 (2026-12-01):
 
