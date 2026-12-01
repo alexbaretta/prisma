@@ -403,13 +403,15 @@ User decisions required before coding:
 - U1 Distribution mechanism (T0b, T0c): DECIDED, public npm packages
   (`@prisma-lossless/query-compiler-wasm`,
   `@prisma-lossless/prisma-schema-wasm`, per-platform schema-engine
-  packages as CLI optionalDependencies).
+  packages as CLI optionalDependencies). Reconfirmed 2026-11-30 after
+  the options discussion: W1 (wasm packages on npm) + S1 (one
+  schema-engine npm package per platform); no download mirror.
 - U2 Download/install the Rust 1.97.1 toolchain, the
   `wasm32-unknown-unknown` target, `wasm-bindgen-cli` at the version in
   `Cargo.lock`, and Linux build images (T0a): APPROVED.
 - U3 This tasklet plan: APPROVED.
 
-### [ ] Tasklet T0a: Engine build toolchain
+### [DONE] Tasklet T0a: Engine build toolchain
 
 ```
 After U2, install via rustup the toolchain pinned in
@@ -420,6 +422,182 @@ and schema-engine for macOS arm64. Record exact commands in this plan.
 Linux targets build in Docker images (glibc + OpenSSL 3; musl +
 OpenSSL 3 for x64 and arm64). No engine source change.
 ```
+
+Pre-implementation review (T0a):
+
+- Problem: the fork cannot build any engine, so A-D cannot ship.
+- Contract: fork engine artifacts are built from `prisma-engines` at
+  the recorded commit with upstream's own build recipes.
+- Layer: build tooling only; no source change in either repo.
+- Solution: install the pinned toolchain; run upstream's
+  `query-compiler-wasm/build.sh`, `prisma-schema-wasm/scripts/install.sh`
+  and `cargo build -p schema-engine-cli`; build Linux binaries in the
+  upstream `prismagraphql/build:*` images exactly as
+  `.github/workflows/utils/constructDockerBuildCommand.sh` does.
+- Rejected: building Linux binaries in generic `rust:*` images (newer
+  glibc baseline than upstream; binaries would not run where stock
+  ones do).
+- Validation: built artifacts are byte-identical (JS/types) or
+  near-identical in size (wasm, native) to stock, and report the same
+  engine version.
+
+Commands (as run; `$S` is a scratch directory, nothing is written into
+either repo):
+
+```
+# rustup installs 1.97.1 and its targets from rust-toolchain.toml on
+# first cargo use; jq and numfmt (coreutils) were already installed.
+cargo install wasm-bindgen-cli --version 0.2.105 --locked
+brew install binaryen               # wasm-opt version 133
+cd prisma-engines/query-compiler/query-compiler-wasm
+WASM_BUILD_PROFILE=release ./build.sh 7.10.1-lossless.1 \
+  $S/engines-build/query-compiler-wasm fast
+WASM_BUILD_PROFILE=release ./build.sh 7.10.1-lossless.1 \
+  $S/engines-build/query-compiler-wasm small
+cd prisma-engines
+cargo build --profile release --target=wasm32-unknown-unknown \
+  -p prisma-schema-build
+WASM_BUILD_PROFILE=release NPM_PACKAGE_VERSION=7.10.1-lossless.1 \
+  out=$S/engines-build/prisma-schema-wasm \
+  ./prisma-schema-wasm/scripts/install.sh
+cargo build --release -p schema-engine-cli     # darwin-arm64
+```
+
+Linux, first attempt (SUPERSEDED, see "Linux: BLOCKED" below and the
+GitHub Actions workflow that replaced it): per target, the image ran
+as linux/amd64 under QEMU emulation on the arm64 colima VM; source
+mounted read-only, target dir in a named volume; host `~/.cargo/bin`
+not mounted:
+
+```
+docker run --rm --platform linux/amd64 \
+  -e SQLITE_MAX_VARIABLE_NUMBER=250000 -e SQLITE_MAX_EXPR_DEPTH=10000 \
+  -e LIBZ_SYS_STATIC=1 -e CARGO_TARGET_DIR=/root/target \
+  -w /root/build -v prisma-engines:/root/build:ro \
+  -v prisma-lossless-target-<name>:/root/target -v <out>:/root/out \
+  <image> bash -c "git config --global --add safe.directory \
+  /root/build && cargo build --release -p schema-engine-cli \
+  --manifest-path schema-engine/cli/Cargo.toml [--target <triple>] \
+  && cp /root/target/[<triple>/]release/schema-engine /root/out/"
+```
+
+| name                           | image                          | triple                     |
+| ------------------------------ | ------------------------------ | -------------------------- |
+| rhel-openssl-3.0.x             | rhel-libssl3.0.x               | (host)                     |
+| linux-musl-openssl-3.0.x       | alpine-libssl3.0.x             | (host)                     |
+| linux-arm64-openssl-3.0.x      | cross-linux-arm-ssl-3.0.x      | aarch64-unknown-linux-gnu  |
+| linux-musl-arm64-openssl-3.0.x | cross-linux-musl-arm-ssl-3.0.x | aarch64-unknown-linux-musl |
+
+glibc arm64 is included because "glibc + OpenSSL 3" names no
+architecture and Debian-based containers on Apple silicon resolve to
+it. The musl rows were later dropped (approved targets below).
+
+Evidence:
+
+- query-compiler-wasm (5 providers x fast/small): all 20 JS/`.d.ts`
+  files identical to stock `8.1.0-1.d1b3f377…`; wasm sizes within
+  0.2%.
+- prisma-schema-wasm: JS/`.d.ts` identical to stock; wasm 3,164,282
+  vs 3,165,164 bytes.
+- schema-engine darwin-arm64: `--version` prints
+  `schema-engine-cli d1b3f377ca835d73fd50954a5e22128b9ebdd6b8`, same as
+  stock; 25,596,240 vs 25,594,512 bytes.
+- Linux: BLOCKED. The colima VM (aarch64, vz, `rosetta: false`) runs
+  the amd64 `prismagraphql/build:*` images through QEMU user
+  emulation; the first build (rhel-openssl-3.0.x, 2026-11-30 18:53)
+  failed with `linking with cc failed: signal: 11 (SIGSEGV)` while
+  linking the `parking_lot_core` build script. All four upstream
+  images are amd64, so all four targets are affected. Driver stopped;
+  needs a user decision on the build host (Rosetta in colima, an
+  x86_64 host or CI, or native arm64 images for the arm64 targets).
+
+Schema-engine targets (user, 2026-11-30): APPROVED. Build exactly
+darwin-arm64, linux x64 glibc OpenSSL 3 (published as
+`debian-openssl-3.0.x` and `rhel-openssl-3.0.x`) and linux arm64 glibc
+OpenSSL 3 (`linux-arm64-openssl-3.0.x`); no musl; nobody uses Intel
+Macs or Windows. Build host for the Linux targets: GitHub Actions on
+the public fork `alexbaretta/prisma-engines` if it costs nothing
+(standard runners are free for public repositories).
+
+Linux build workflow (user approved writing it, 2026-11-30):
+`prisma-engines/.github/workflows/build-lossless-schema-engine.yml`.
+
+- Builds rhel-openssl-3.0.x (`prismagraphql/build:rhel-libssl3.0.x`)
+  and linux-arm64-openssl-3.0.x (`cross-linux-arm-ssl-3.0.x`,
+  `--target aarch64-unknown-linux-gnu`) on `ubuntu-24.04` with
+  upstream's docker build command, restricted to `schema-engine-cli`
+  (upstream also builds `prisma-fmt`, which the fork does not ship).
+- Commit input: a full 40-hex SHA, default
+  `d1b3f377ca835d73fd50954a5e22128b9ebdd6b8`; anything else fails
+  fast; the checked-out `HEAD` is verified.
+- Output artifact per target: `schema-engine`, `.sha256`,
+  `build-info.txt` (commit, image digest, `file`, highest GLIBC
+  symbol version, NEEDED libraries). The x64 job also asserts
+  `--version` is `schema-engine-cli <commit>`; the arm64 binary is
+  checked locally in a native arm64 container.
+- Triggers: `workflow_dispatch` (GitHub lists it only once the file
+  is on the default branch) and `push` to `target-7.10.1-lossless`
+  limited to changes of this file; push runs build the default
+  commit.
+- Validation: YAML parses (js-yaml); every `run:` script passes
+  `bash -n`; the commit check accepts empty (default) and full SHAs
+  and rejects a short SHA, a branch name, uppercase hex and an
+  injected `; rm -rf /`.
+- Committed as `84b81c4462` in `prisma-engines`; pushed by the user
+  (SSH over `ssh.github.com:443`, since port 22 is blocked on this
+  network). Run 46570988490 (push trigger, commit `d1b3f377`)
+  succeeded 2026-12-01T03:53Z: both jobs green; the x64 `--version`
+  check passed. Artifacts: `schema-engine-rhel-openssl-3.0.x-<sha>`
+  (8,896,510 B, `sha256:bd24bf98…`) and
+  `schema-engine-linux-arm64-openssl-3.0.x-<sha>` (8,624,085 B,
+  `sha256:7fb375df…`).
+- Downloaded by the user; the zip SHA-256s equal the artifact
+  digests, and each binary matches its `.sha256`:
+  - rhel-openssl-3.0.x: `7116e002…f1311f`, 23,516,472 B, x86-64 ELF,
+    highest symbol GLIBC_2.16, NEEDED libssl.so.3 libcrypto.so.3
+    libgcc_s librt libpthread libm libdl libc; `--version`
+    `schema-engine-cli d1b3f377…` (CI).
+  - linux-arm64-openssl-3.0.x: `81d8f205…7876ce`, 23,094,152 B,
+    aarch64 ELF, highest symbol GLIBC_2.18, same NEEDED set minus
+    librt; `--version` `schema-engine-cli d1b3f377…` run natively in
+    arm64 `debian:bookworm-slim` (glibc 2.36) and `ubuntu:22.04`
+    (glibc 2.35) with the distro libssl3 resolved.
+  - Both images pinned in `build-info.txt`
+    (`prismagraphql/build@sha256:aac10c66…`, `@sha256:c2964e65…`).
+- GitHub annotated both jobs: `actions/checkout@v4` and
+  `actions/upload-artifact@v4` target the deprecated Node 20. Bumped
+  to `@v7` (both `runs.using: node24`; v7 release notes have no
+  change affecting this workflow: upload still zips by default,
+  checkout's new block applies only to fork PRs under
+  `pull_request_target`/`workflow_run`). YAML and `bash -n` checks
+  rerun. The bump's own CI run happens on the next push (the push
+  trigger fires because the file changes); it also rebuilds
+  `d1b3f377`, so its checksums show whether the build reproduces.
+
+Post-implementation review (T0a): no engine source changed; every
+artifact comes from upstream's recipes (build scripts, build images,
+build command), only the build host differs for Linux. The local
+QEMU attempt was a wrong-host choice and is recorded above; it left
+`prismagraphql/build:rhel-libssl3.0.x` (4.25 GB) and two
+`prisma-lossless-*` Docker volumes in colima, pending the user's
+decision on removal.
+
+Platform requirements (PAAPI session, 2026-11-30):
+
+- Schema engine invoked on: darwin-arm64; linux x64 glibc OpenSSL 3
+  (Prisma targets `debian-openssl-3.0.x` and `rhel-openssl-3.0.x`,
+  which upstream ships as one binary built on glibc 2.17); linux arm64
+  glibc OpenSSL 3 (`linux-arm64-openssl-3.0.x`, a dev container on
+  Apple Silicon). Developers also run Linux x64 laptops (user,
+  2026-11-30), covered by the x64 glibc target.
+- Installed but never invoked: linux-musl x64 and arm64 (OpenSSL 3);
+  `node_modules` may be installed on one architecture and copied into
+  an image of the other.
+- Install and `prisma generate` must succeed when no platform package
+  matches; fail fast only when the schema engine is invoked. Musl
+  packages are then optional. No CI system or cloud job runs the CLI.
+- Consequence for T0c: "fail fast when none matches" applies at
+  schema-engine invocation, not at install, postinstall or generate.
 
 ### [ ] Tasklet T0b: Fork query-compiler and prisma-schema wasm
 
@@ -438,6 +616,116 @@ stock packages. Publish dry run only.
 PAAPI correction 1: the DMMF (and so generated input types) comes from
 `prisma-schema-wasm` built from `prisma-engines`, so it ships with the
 fork too.
+
+Pre-implementation review (T0b):
+
+- Problem: client, internals, get-dmmf, schema-files-loader and the
+  CLI build consume stock `@prisma/query-compiler-wasm` and
+  `@prisma/prisma-schema-wasm`, so engine changes cannot reach users.
+- Contract: every engine artifact the fork bundles comes from a
+  `@prisma-lossless/*` package built from `alexbaretta/prisma-engines`;
+  no fork manifest names the stock packages.
+- Layer: package identity in `prisma-engines` (the two `package.json`
+  templates the build scripts copy) and dependency wiring in `prisma`.
+  Both wasm packages are bundled at build time (client
+  `helpers/build.ts`, CLI `helpers/build.ts`), so they are build
+  inputs, not runtime dependencies of published packages.
+- Solution (W1): in `prisma-engines`, rename the two templates to
+  `@prisma-lossless/query-compiler-wasm` and
+  `@prisma-lossless/prisma-schema-wasm` with the fork repository URL;
+  the user publishes them from the T0a build output (`npm publish
+--dry-run` here). In `prisma`, replace every stock reference
+  (manifests, `helpers/build.ts` resolution and externals,
+  `internals/src/wasm.ts` version lookup, the `Version` PSL line and
+  error labels, `scripts/bump-engines.ts`) and refresh the lockfile.
+  Local validation before publish uses an uncommitted pnpm override
+  to the packed tarballs; the `prisma` commit waits for the publish
+  because its lockfile must resolve from the registry.
+- Rejected: committing the wasm into `prisma` as vendored workspace
+  packages (W2, user declined: ~30 MB of git history per engine
+  change); building engines inside the `prisma` build (W3, makes every
+  fork build need Rust).
+- Validation: client and internals unit tests, getDmmf snapshots,
+  CLI `Version` test, the lossless-json functional suite on pg and
+  sqlite, `pnpm build`; a new workspace test fails if any
+  `packages/*/package.json` names a stock wasm package; `npm publish
+--dry-run` of both packages shows the fork name and version.
+
+T0b changes (uncommitted until the publish below):
+
+- `prisma-engines`: `query-compiler/query-compiler-wasm/package.json`
+  and `prisma-schema-wasm/package.json` renamed to the fork scope and
+  repository; new `script/check-lossless-wasm-package.sh <dir> <name>
+<version>` checks a built package's name, version, repository and
+  wasm payload before publishing.
+- `prisma`: manifests of client (dev), internals, get-dmmf and
+  schema-files-loader; client and CLI `helpers/build.ts`; migrate and
+  schema-files-loader build externals; `internals/src/wasm.ts`;
+  engine-command error labels; get-dmmf import and messages;
+  `scripts/bump-engines.ts`; `.github/actions/setup/action.yml`;
+  `PRISMA_AGENTS.md`; `pnpm-workspace.yaml` `minimumReleaseAgeExclude`
+  (stock wasm entries replaced by the fork's); CLI `Version` snapshot
+  (`PSL : @prisma-lossless/prisma-schema-wasm 7.10.1-lossless.1`); new
+  `scripts/fork-engine-packages.test.ts`; the
+  `vendored-support-packages` example of an externally owned package
+  now uses `@prisma/schema-engine-wasm`.
+- Left unchanged: upstream's `.github/workflows/v7-update-engines-
+version.yml` (upstream automation the fork does not run) and the
+  upstream publish workflows in `prisma-engines`.
+- `@prisma/schema-engine-wasm` stays stock: `Migrate.setup` never uses
+  it (section 0), and no feature changes it.
+
+T0b evidence (with an uncommitted `pnpm-workspace.yaml` override to
+`npm pack` tarballs of the T0a build; removed before commit):
+
+- `check-lossless-wasm-package.sh`: passes for both builds; fails
+  with an actionable message for a stock name, a wrong version, a
+  non-fork expected name, an empty wasm, a missing `package.json`;
+  usage error (exit 2) without arguments.
+- `npm publish --dry-run --access public --tag lossless`:
+  `@prisma-lossless/query-compiler-wasm@7.10.1-lossless.1` (51 files,
+  9.0 MB) and `@prisma-lossless/prisma-schema-wasm@7.10.1-lossless.1`
+  (6 files, 954 kB).
+- `scripts/fork-engine-packages.test.ts`: 4 of 6 fail on the
+  pre-change tree (stock manifests, stock specifiers in client/CLI
+  build helpers and sources, no fork versions), 6/6 pass after; with
+  `vendored-support-packages.test.ts`, 21/21.
+- `pnpm build`: 44/44. The CLI `build/` wasm files are byte-identical
+  to the T0a outputs (`prisma_schema_build_bg.wasm` and all 10
+  `query_compiler_*` files).
+- Unit: client jest 697 passed / 1 skipped (215 snapshots); CLI
+  `Version` 2/2; schema-files-loader 28/28; internals 152 passed, 2
+  failed (MySQL `createDatabase`, server not running; same as the
+  Tasklet 5 baseline), getDmmf 17 passed / 2 skipped.
+- Functional lossless-json: js_pg 5 passed, js_better_sqlite3 3
+  passed; same tests as the pre-change baseline. The per-run database
+  `prisma_test_db-96079-20261130-185722-o3hjx` was dropped afterwards.
+- Process note: the first internals run omitted the baseline test
+  environment, so it used `.db.env` defaults and did not skip MSSQL
+  (2 extra P1001 failures). It created no new database (the
+  hard-coded `can-create-a-db`, already present since Tasklet 5, was
+  recreated). It was rerun with the baseline environment for the
+  result above.
+
+Post-implementation review (T0b):
+
+- Bypasses the product path? No: the client and CLI builds resolve
+  the fork packages through the same `require.resolve` paths and
+  bundle them exactly as before.
+- Duplicates a mechanism? No: the packages are produced by upstream's
+  build scripts, and only the templates' identity changes.
+- Wrong layer / hidden contract violation? The new test enforces the
+  contract at the manifest and source level; the publish validator
+  still forbids stock identities in the published graph.
+- Known regression: `prisma version` PSL line now shows
+  `7.10.1-lossless.1` rather than an engines hash; T0d adds an
+  explicit fork engine identity.
+- Remaining to complete T0b: the user publishes both packages; the
+  temporary override is removed; `pnpm install` resolves them from the
+  registry and refreshes `pnpm-lock.yaml`; the tests above are rerun;
+  commits in both repos. The `prisma-engines` commit waits until the
+  T0a Linux builds finish, because those builds embed `HEAD` in the
+  engine version.
 
 ### [ ] Tasklet T0c: Fork schema-engine platform packages
 
