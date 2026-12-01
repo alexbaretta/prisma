@@ -8,7 +8,6 @@ import { BasicTracerProvider } from '@opentelemetry/sdk-trace-base'
 import { defaultConfig, InjectFormatters } from '@prisma-lossless/config'
 import { Debug } from '@prisma-lossless/debug'
 import { enginesVersion } from '@prisma-lossless/engines'
-import { download } from '@prisma-lossless/fetch-engine'
 import { arg, handlePanic, HelpError, isError, isRustPanic, link } from '@prisma-lossless/internals'
 import {
   DbCommand,
@@ -142,8 +141,6 @@ async function main(): Promise<number> {
       studio: Studio.new(identity),
       platform: Platform.$.new({ status: Status.new(identity) }, identity),
     },
-    ['version', 'init', 'migrate', 'db', 'generate', 'validate', 'format', 'telemetry'],
-    download,
     identity,
   )
 

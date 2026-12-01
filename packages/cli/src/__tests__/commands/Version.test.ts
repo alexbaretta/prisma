@@ -20,7 +20,7 @@ describe('version', () => {
       TypeScript              : TYPESCRIPT_VERSION
       Query Compiler          : enabled
       PSL                     : @prisma-lossless/prisma-schema-wasm 7.10.1-lossless.1
-      Schema Engine           : schema-engine-cli ENGINE_VERSION (at sanitized_path/schema-engine-TEST_PLATFORM)
+      Schema Engine           : schema-engine-cli ENGINE_VERSION (at sanitized_path/schema-engine-PLATFORM_PACKAGE/schema-engine)
       Default Engines Hash    : ENGINE_VERSION
       Studio                  : STUDIO_VERSION
       Prisma CLI Path         : sanitized_path"
@@ -52,6 +52,15 @@ function cleanSnapshot(str: string, versionOverride?: string): string {
   // Schema Engine : schema-engine e996df5d66a2314d1da15d31047f9777fc2fbdd9 (at sanitized_path/schema-engine-TEST_PLATFORM)
   //                                                                                    ^^^^^^^^^^^^^^^^^^^
   str = str.replace(/\(at (.*engines)(\/|\\)/g, '(at sanitized_path/')
+
+  // sanitize the schema-engine platform package path, whose package name differs per platform
+  // Schema Engine : schema-engine-cli <hash> (at ../../node_modules/.pnpm/.../node_modules/@prisma-lossless/schema-engine-darwin-arm64/schema-engine)
+  // =>
+  // Schema Engine : schema-engine-cli <hash> (at sanitized_path/schema-engine-PLATFORM_PACKAGE/schema-engine)
+  str = str.replace(
+    /\(at [^)]*[/\\]@prisma-lossless[/\\]schema-engine-[^/\\)]+[/\\]schema-engine\)/g,
+    '(at sanitized_path/schema-engine-PLATFORM_PACKAGE/schema-engine)',
+  )
 
   // Replace 'Loaded Prisma config from "/.../prisma.config.ts"'
   // with 'Loaded Prisma config from "sanitized prisma.config.ts path"'

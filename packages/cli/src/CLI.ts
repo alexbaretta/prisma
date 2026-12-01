@@ -1,6 +1,4 @@
 import type { PrismaConfigInternal } from '@prisma-lossless/config'
-import { ensureNeededBinariesExist } from '@prisma-lossless/engines'
-import type { BinaryPaths, DownloadOptions } from '@prisma-lossless/fetch-engine'
 import type { Command, Commands } from '@prisma-lossless/internals'
 import { arg, drawBox, format, HelpError, isError, link, unknownCommand } from '@prisma-lossless/internals'
 import { bold, dim, green, red } from 'kleur/colors'
@@ -14,19 +12,12 @@ import { Version } from './Version'
  * CLI command
  */
 export class CLI implements Command {
-  static new(
-    cmds: Commands,
-    ensureBinaries: string[],
-    download: (options: DownloadOptions) => Promise<BinaryPaths>,
-    identity: CliDistributionIdentity,
-  ): CLI {
-    return new CLI(cmds, ensureBinaries, download, identity)
+  static new(cmds: Commands, identity: CliDistributionIdentity): CLI {
+    return new CLI(cmds, identity)
   }
 
   private constructor(
     private readonly cmds: Commands,
-    private readonly ensureBinaries: string[],
-    private readonly download: (options: DownloadOptions) => Promise<BinaryPaths>,
     private readonly identity: CliDistributionIdentity,
   ) {}
 
@@ -54,9 +45,6 @@ export class CLI implements Command {
     }
 
     if (args['--version']) {
-      await ensureNeededBinariesExist({
-        download: this.download,
-      })
       return Version.new(this.identity).parse(argv, config, baseDir)
     }
 
@@ -75,13 +63,6 @@ export class CLI implements Command {
           /* noop */
         },
       )
-
-      // if we have that subcommand, let's ensure that the binary is there in case the command needs it
-      if (this.ensureBinaries.includes(cmdName)) {
-        await ensureNeededBinariesExist({
-          download: this.download,
-        })
-      }
 
       let argsForCmd: string[]
       if (args['--experimental']) {

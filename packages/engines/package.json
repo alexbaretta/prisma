@@ -16,26 +16,25 @@
     "@swc/jest": "0.2.37",
     "@types/jest": "29.5.14",
     "@types/node": "~20.19.24",
-    "execa": "5.1.1",
     "typescript": "5.4.5"
   },
   "dependencies": {
-    "@prisma-lossless/debug": "7.10.1-lossless.1",
     "@prisma-lossless/engines-version": "7.10.1-lossless.1",
-    "@prisma-lossless/fetch-engine": "7.10.1-lossless.1",
     "@prisma-lossless/get-platform": "7.10.1-lossless.1"
+  },
+  "optionalDependencies": {
+    "@prisma-lossless/schema-engine-darwin-arm64": "7.10.1-lossless.1",
+    "@prisma-lossless/schema-engine-linux-arm64-openssl-3.0.x": "7.10.1-lossless.1",
+    "@prisma-lossless/schema-engine-linux-x64-openssl-3.0.x": "7.10.1-lossless.1"
   },
   "scripts": {
     "dev": "DEV=true tsx helpers/build.ts",
     "build": "tsx helpers/build.ts",
     "test": "vitest run",
-    "prepublishOnly": "pnpm run build",
-    "postinstall": "node scripts/postinstall.js"
+    "prepublishOnly": "pnpm run build"
   },
   "files": [
-    "dist",
-    "download",
-    "scripts"
+    "dist"
   ],
   "sideEffects": false
 }

@@ -12,6 +12,13 @@ if (process.env.CI) {
 
 const testIf = (condition: boolean) => (condition ? test : test.skip)
 
+/** The schema engine resolves from a platform package whose install path and name vary by machine. */
+const SCHEMA_ENGINE_PACKAGE_BINARY_PATH = /\S*[/\\]@prisma-lossless[/\\]schema-engine-[^/\\\s]+[/\\]schema-engine/g
+
+function normalizeSchemaEnginePath(serialized: string): string {
+  return serialized.replace(SCHEMA_ENGINE_PACKAGE_BINARY_PATH, '<schema-engine-platform-package>/schema-engine')
+}
+
 describe('execaCommand', () => {
   test('check if connection string is in error', async () => {
     try {
@@ -73,9 +80,9 @@ describe('createDatabase', () => {
       try {
         await createDatabase('file:./doesnotexist.db', tempy.file())
       } catch (e) {
-        expect(serialize(e)).toMatchInlineSnapshot(`
-          ""Schema engine exited. Error: Command failed with ENOENT: /engines/schema-engine-TEST_PLATFORM --datasource {"url":"<REDACTED>"} cli can-connect-to-database
-          spawn /engines/schema-engine-TEST_PLATFORM ENOENT""
+        expect(normalizeSchemaEnginePath(serialize(e))).toMatchInlineSnapshot(`
+          ""Schema engine exited. Error: Command failed with ENOENT: <schema-engine-platform-package>/schema-engine --datasource {"url":"<REDACTED>"} cli can-connect-to-database
+          spawn <schema-engine-platform-package>/schema-engine ENOENT""
         `)
       }
     },

@@ -750,7 +750,7 @@ Post-implementation review (T0b):
   js_better_sqlite3 3 passed. Per-run database dropped; Postgres
   database list unchanged.
 
-### [ ] Tasklet T0c: Fork schema-engine platform packages
+### [DONE] Tasklet T0c: Fork schema-engine platform packages
 
 ```
 Create per-platform packages (names per U1, e.g.
@@ -770,6 +770,205 @@ the fork binary.
 
 PAAPI correction 5: otherwise a stock binary can still be found on
 disk.
+
+Pre-implementation review (T0c), 2026-11-30. User decisions (U),
+same day: delete all the dead files in step 6 including the stock
+binary; build darwin-arm64 on a CI `macos-14` runner (step 2).
+
+Code facts:
+
+- `packages/engines` (public, a runtime dependency of the CLI and
+  external to the CLI bundle) has a `postinstall` that downloads the
+  stock schema engine from `binaries.prisma.sh` into the package
+  directory (`src/scripts/postinstall.ts`, `failSilent: true`), plus
+  `src/scripts/localinstall.ts` (dev engine overrides) and
+  `ensureNeededBinariesExist`.
+- The CLI calls `ensureNeededBinariesExist` (a download) before
+  `--version` and before `version`, `init`, `migrate`, `db`,
+  `generate`, `validate`, `format`, `telemetry` (`bin.ts:145`,
+  `CLI.ts:57,81`). So today `generate` needs a schema-engine
+  download, which contradicts the platform requirement.
+- `internals/src/resolveBinary.ts` (used by `SchemaEngineCLI`,
+  `schemaEngineCommands`, `getEngineVersion`/`prisma version`): an
+  explicit path, then `PRISMA_SCHEMA_ENGINE_BINARY`, then four disk
+  locations (`getEnginesPath()` and three bundle-relative paths)
+  where a downloaded stock binary would be found.
+
+Problem / contract / layer:
+
+- Problem: the schema engine the fork runs is the stock binary from
+  `binaries.prisma.sh`; install and `generate` depend on that
+  download.
+- Contract: the schema engine comes only from a
+  `@prisma-lossless/schema-engine-*` platform package built from
+  `alexbaretta/prisma-engines`, or from an explicit
+  `PRISMA_SCHEMA_ENGINE_BINARY`; nothing downloads engines; install
+  and `generate` never need the engine; invoking it on an
+  unsupported platform fails fast with an actionable error.
+- Layer: package identity and publishing in `prisma-engines` (as for
+  the wasm packages, W1/S1); resolution in `@prisma-lossless/engines`
+  (the public package that already owns the engine location and is
+  resolved at runtime from its real install directory); callers keep
+  using `internals` `resolveBinary`.
+
+Solution:
+
+1. `prisma-engines`: templates `schema-engine/npm/<name>/package.json`
+   and `script/pack-schema-engine-package.sh <name> <binary>
+<version> <outdir>` (copies the binary as `schema-engine` with mode
+   0755, sets the version, checks the ELF/Mach-O architecture and,
+   when runnable, `--version`). Packages, each with `os`, `cpu` and
+   (Linux) `libc: ["glibc"]`, `files: ["schema-engine"]`:
+   - `@prisma-lossless/schema-engine-darwin-arm64`
+   - `@prisma-lossless/schema-engine-linux-x64-openssl-3.0.x`
+     (serves Prisma targets `debian-openssl-3.0.x` and
+     `rhel-openssl-3.0.x`)
+   - `@prisma-lossless/schema-engine-linux-arm64-openssl-3.0.x`
+     The user publishes them (tags `lossless`, `latest`).
+2. (U) Build darwin-arm64 in the same GitHub workflow on a
+   `macos-14` (Apple Silicon) runner, free for public repositories,
+   so all three binaries come from one recorded CI run per engine
+   commit. Alternative: keep the local darwin build.
+3. `@prisma-lossless/engines`: the three packages become
+   `optionalDependencies` (exact version); new
+   `resolveSchemaEnginePath(binaryTarget)` maps a Prisma binary target
+   to its package (a typed `Record` of supported targets), resolves
+   `<package>/schema-engine` from the engines package location, and
+   throws an actionable error naming the detected target, the
+   supported targets and `PRISMA_SCHEMA_ENGINE_BINARY` when the target
+   is unsupported or its package is not installed (e.g. musl, or
+   `node_modules` copied from another architecture). The
+   `postinstall` script entry is removed.
+4. `internals` `resolveBinary`: explicit path, then the env override,
+   then `resolveSchemaEnginePath`; the four disk-search fallbacks are
+   removed so a stock binary on disk is never used.
+5. CLI: no `ensureNeededBinariesExist`/`download`; the schema engine
+   is resolved only where it is invoked. `prisma version` keeps its
+   existing behavior of printing the resolution error and exiting 1.
+6. (U) Delete the now-dead files: `packages/engines/scripts/
+postinstall.js`, `src/scripts/postinstall.ts`,
+   `src/scripts/localinstall.ts`, `src/__tests__/
+ensureNeededBinariesExist.test.ts`, and the downloaded stock binary
+   `packages/engines/schema-engine-darwin-arm64` (gitignored).
+   `@prisma-lossless/fetch-engine` stays (BinaryType, env-var map) but
+   is no longer called to download.
+
+Rejected: a mirror or `PRISMA_ENGINES_MIRROR` pointing at fork
+binaries (S2, declined); keeping the disk-search fallbacks "for
+compatibility" (would silently run a stock binary, a hidden contract
+violation); resolving from the CLI package (pnpm's isolated layout
+would not see packages that are not the CLI's own dependencies, and
+the engines package already owns engine location).
+
+Validation:
+
+- `prisma-engines`: pack script success and failure cases (wrong
+  architecture, missing binary, bad version); `npm pack --dry-run`
+  shows mode 0755 and the platform fields.
+- `prisma`: unit tests for `resolveSchemaEnginePath` (each supported
+  target maps to its package; unsupported target and missing package
+  fail with the actionable message), `resolveBinary` (env override
+  wins; no disk fallback is consulted), the CLI (no download is
+  attempted for `generate`/`version`); a manifest test that
+  `@prisma-lossless/engines` has no install-time scripts and lists
+  exactly the three platform packages as optional.
+- Before publish: uncommitted pnpm override to packed tarballs, as in
+  T0b; migrate unit tests (Postgres and SQLite subsets) with the fork
+  binary resolved from the platform package; CLI `Version` snapshot
+  shows the platform-package path; `pnpm build`.
+- Not covered locally: Linux resolution end to end (needs a Linux
+  host); covered by unit tests on the mapping plus the CI binaries'
+  native `--version` checks.
+
+T0c progress (2026-11-30):
+
+- `prisma-engines` committed as `c7493e279d` (templates, pack script,
+  macOS CI job); CI run of the new job pending the user's push.
+- Pack script: the three packages assemble from the T0a/CI binaries
+  (mode 0755 in `npm pack`); nine failure cases rejected (wrong
+  architecture x2, unknown name, missing binary, bad version,
+  non-empty outdir, wrong commit, short commit, usage).
+- `prisma` (uncommitted; temporary pnpm override to packed tarballs):
+  pnpm installed only the darwin package on this Mac and skipped both
+  Linux packages; `pnpm build` 44/44 (`engines/dist` has no scripts);
+  engines tests 21/21; internals `resolveBinary` +
+  `getEngineVersion` 6/6 (the latter runs the fork binary resolved
+  from the platform package); CLI `CLI` + `Version` 7/7 (snapshot path
+  sanitized as `schema-engine-PLATFORM_PACKAGE/schema-engine`).
+- Full migrate suite with the fork binary: 338 passed / 33 failed vs
+  the Tasklet 5 baseline 335 / 36; the failing set is a strict subset
+  of the baseline (MySQL down, naming snapshots); the 3 no longer
+  failing are the version-footer snapshots fixed after the baseline.
+  It recreated the same 11 `prisma_test_db-tests*` databases as
+  Tasklet 5; dropped on the user's instruction, list restored.
+- Deleted (user-approved): `packages/engines/scripts/postinstall.js`,
+  `src/scripts/postinstall.ts`, `src/scripts/localinstall.ts`,
+  `src/__tests__/ensureNeededBinariesExist.test.ts`, and the stock
+  binary `packages/engines/schema-engine-darwin-arm64` (25,594,512 B,
+  `schema-engine-cli d1b3f377…`).
+- CI run 46580634839 (push of `c7493e279d`, commit `d1b3f377`): all
+  three jobs green; darwin-arm64 on `macos-15` (rustc 1.97.1, minimum
+  macOS 11.0, system libraries only) passed its `--version` check on
+  the runner. Zips match their artifact digests (`6d6d2644…`,
+  `5adfd1a5…`, `12067a81…`); the Linux binaries are byte-identical to
+  the two earlier runs. The darwin binary (`7981878c…`, 25,594,528 B)
+  differs from the local T0a build (different host), so the published
+  darwin package uses the CI binary.
+- Gatekeeper: running the browser-downloaded darwin binary was blocked
+  (`com.apple.quarantine`, not notarized; Killed: 9). Not relevant to
+  users: npm/pnpm-installed files carry no quarantine flag. Verified
+  by packing the package and extracting the tarball: no quarantine
+  attribute, `--version` `schema-engine-cli d1b3f377…`, same sha256.
+  The quarantine flag was not removed from any file.
+- Packages assembled from the CI binaries with the pack script, ready
+  to publish (`npm pack`: darwin 10.7 MB, linux-x64 8.9 MB,
+  linux-arm64 8.6 MB).
+- Published by the user, 2026-11-30, from the CI binaries (tags
+  `lossless` and `latest`): darwin-arm64 (shasum `6bfb2447…`),
+  linux-x64-openssl-3.0.x (`8ab5ab39…`), linux-arm64-openssl-3.0.x
+  (`b7aa663e…`), each equal to the packed tarball. npm staged the
+  linux-x64 publish (first publish of that name): it showed only a
+  `0.0.0-stage` placeholder until the user approved the staged
+  version on npmjs.com; the placeholder version remains (left in
+  place).
+- Temporary override removed; the three packages added to
+  `minimumReleaseAgeExclude`; `pnpm install` resolves them from the
+  registry (lockfile records integrity and `os`/`cpu`/`libc`; only the
+  darwin package is installed on this Mac; the installed binary has no
+  quarantine attribute and prints `schema-engine-cli d1b3f377…`).
+- Final validation against the registry packages: `pnpm build` 44/44;
+  fork-engine + vendored package tests 21/21; engines 21/21; CLI `CLI`
+  - `Version` 7/7; internals 157 passed / 2 failed (MySQL, baseline);
+    migrate 338 passed / 33 failed, identical failure set to the
+    earlier T0c run and a subset of the Tasklet 5 baseline;
+    lossless-json js_pg 5 passed, js_better_sqlite3 3 passed.
+- A T0c-caused snapshot failure found in the first final run and
+  fixed: internals `createDatabase > sqlite - invalid cwd` embedded the
+  old engine path `/engines/schema-engine-TEST_PLATFORM`; the test now
+  normalizes the platform-package path to
+  `<schema-engine-platform-package>/schema-engine`.
+
+Post-implementation review (T0c):
+
+- Bypasses the product path? No: `SchemaEngineCLI`,
+  `schemaEngineCommands` and `prisma version` still go through
+  `resolveBinary`; only its last step changed.
+- Duplicates a mechanism? No: the download mechanism is removed rather
+  than paralleled; the env override is the existing one.
+- Wrong layer? Resolution lives in `@prisma-lossless/engines`, the
+  public package that already owned engine location and that resolves
+  from its own install directory, so pnpm's isolated layout works.
+- Hidden contract violation? No silent fallback remains: unsupported
+  target, missing package and missing binary each throw
+  `SchemaEngineUnavailableError` with the detected target, the
+  supported targets and the override; install and `generate` never
+  touch the engine.
+
+- Out of scope, recorded: `cli/src/bin.ts` `pkg` path annotations and
+  `cli/package.json` `pkg.assets` still name the old engine paths
+  (inert); a third-party generator declaring `requiresEngines` can
+  still trigger `getBinaryPathsByVersion` downloads (fork generators
+  declare none).
 
 ### [ ] Tasklet T0d: Fork engine identity
 

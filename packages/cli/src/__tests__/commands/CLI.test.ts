@@ -1,12 +1,28 @@
 import { defaultTestConfig } from '@prisma-lossless/config'
+import { resolveSchemaEnginePath } from '@prisma-lossless/engines'
+import { download } from '@prisma-lossless/fetch-engine'
 import { jestConsoleContext, jestContext } from '@prisma-lossless/get-platform'
 
 import { CLI } from '../../CLI'
 import { Validate } from '../../Validate'
 
+jest.mock('@prisma-lossless/engines', () => ({
+  ...jest.requireActual('@prisma-lossless/engines'),
+  resolveSchemaEnginePath: jest.fn(() => {
+    throw new Error('schema engine must not be resolved')
+  }),
+}))
+
+jest.mock('@prisma-lossless/fetch-engine', () => ({
+  ...jest.requireActual('@prisma-lossless/fetch-engine'),
+  download: jest.fn(() => {
+    throw new Error('engines must not be downloaded')
+  }),
+}))
+
 const ctx = jestContext.new().add(jestConsoleContext()).assemble()
 
-function createCLI(download = jest.fn()) {
+function createCLI() {
   return CLI.new(
     {
       // init: Init.new('prisma'),
@@ -31,36 +47,31 @@ function createCLI(download = jest.fn()) {
       // format: Format.new('prisma'),
       // telemetry: Telemetry.new(),
     },
-    ['version', 'init', 'migrate', 'db', 'dev', 'generate', 'validate', 'format', 'telemetry'],
-    download,
     'prisma-lossless',
   )
 }
 
 describe('CLI', () => {
-  const download = jest.fn()
   let cliInstance: CLI
 
   beforeEach(() => {
-    cliInstance = createCLI(download)
+    cliInstance = createCLI()
+    jest.mocked(resolveSchemaEnginePath).mockClear()
+    jest.mocked(download).mockClear()
   })
 
-  afterEach(() => {
-    download.mockClear()
-  })
-
-  describe('ensureNeededBinariesExist', () => {
-    it('should download schema engine', async () => {
+  describe('schema engine', () => {
+    it('validate neither downloads nor resolves the schema engine', async () => {
       ctx.fixture('ensure-needed-binaries-exist')
 
-      await cliInstance.parse(['validate', '--schema', './using-query-compiler.prisma'], defaultTestConfig())
-      expect(download).toHaveBeenCalledWith(
-        expect.objectContaining({
-          binaries: {
-            'schema-engine': expect.any(String),
-          },
-        }),
+      const result = await cliInstance.parse(
+        ['validate', '--schema', './using-query-compiler.prisma'],
+        defaultTestConfig(),
       )
+
+      expect(result).not.toBeInstanceOf(Error)
+      expect(download).not.toHaveBeenCalled()
+      expect(resolveSchemaEnginePath).not.toHaveBeenCalled()
     })
   })
 
