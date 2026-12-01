@@ -5,7 +5,10 @@ import Debug from '@prisma-lossless/debug'
 import {
   BinaryType,
   ErrorArea,
+  ForkEngineIdentityError,
+  type ForkIdentity,
   type MigrateTypes,
+  parseForkIdentity,
   relativizePathInPSLError,
   resolveBinary,
   RustPanic,
@@ -37,6 +40,17 @@ export class EngineError extends Error {
 
 setClassName(EngineError, 'EngineError')
 
+/** JSON-RPC 2.0 "Method not found": the engine does not know the requested method. */
+export const JSON_RPC_METHOD_NOT_FOUND = -32601
+
+export class JsonRpcMethodNotFoundError extends Error {
+  constructor(readonly method: string) {
+    super(`The schema engine does not know the JSON-RPC method \`${method}\`.`)
+  }
+}
+
+setClassName(JsonRpcMethodNotFoundError, 'JsonRpcMethodNotFoundError')
+
 // Is incremented every time `getRPCPayload` is called
 let messageId = 1
 
@@ -57,6 +71,8 @@ export class SchemaEngineCLI implements SchemaEngine {
   private schemaContext?: SchemaContext
   private datasource?: Datasource
   private listeners: { [key: string]: (result: any, err?: any) => any } = {}
+  /** The resolved engine binary, known once the engine has started. */
+  private binaryPath?: string
   /**  _All_ the logs from the engine process. */
   private messages: string[] = []
   private lastRequest?: any
@@ -104,6 +120,29 @@ export class SchemaEngineCLI implements SchemaEngine {
    */
   public applyMigrations(args: EngineArgs.ApplyMigrationsInput): Promise<EngineResults.ApplyMigrationsOutput> {
     return this.runCommand(this.getRPCPayload('applyMigrations', args))
+  }
+
+  /**
+   * Prisma Lossless fork: the engine's fork identity and capabilities. A stock
+   * engine does not know the method; that is reported as
+   * `ForkEngineIdentityError`.
+   */
+  public async getForkIdentity(): Promise<ForkIdentity> {
+    const source = () => `The schema engine at ${this.binaryPath ?? '<not started>'}`
+    let result: unknown
+    try {
+      result = await this.runCommand(this.getRPCPayload('getForkIdentity', {}))
+    } catch (error) {
+      if (error instanceof JsonRpcMethodNotFoundError) {
+        throw new ForkEngineIdentityError(
+          `${source()} is not a Prisma Lossless build: it does not report a fork identity. ` +
+            'Fork-only features need the schema engine from the @prisma-lossless/schema-engine-* package for this ' +
+            'platform; check PRISMA_SCHEMA_ENGINE_BINARY.',
+        )
+      }
+      throw error
+    }
+    return parseForkIdentity(result, 'schema-engine', source())
   }
 
   /**
@@ -377,6 +416,7 @@ export class SchemaEngineCLI implements SchemaEngine {
       try {
         const { PWD, ...processEnv } = process.env
         const binaryPath = await resolveBinary(BinaryType.SchemaEngineBinary)
+        this.binaryPath = binaryPath
         debugRpc('starting Schema engine with binary: ' + binaryPath)
         const args: string[] = []
 
@@ -533,7 +573,9 @@ export class SchemaEngineCLI implements SchemaEngine {
         } else {
           if (response.error) {
             debugRpc(response)
-            if (response.error.data?.is_panic) {
+            if (response.error.code === JSON_RPC_METHOD_NOT_FOUND) {
+              reject(new JsonRpcMethodNotFoundError(request.method))
+            } else if (response.error.data?.is_panic) {
               // TODO(jkomyno): I suspect no panic is ever thrown here
 
               const message = response.error.data?.error?.message ?? response.error.message

@@ -970,7 +970,7 @@ Post-implementation review (T0c):
   still trigger `getBinaryPathsByVersion` downloads (fork generators
   declare none).
 
-### [ ] Tasklet T0d: Fork engine identity
+### [DONE] Tasklet T0d: Fork engine identity
 
 ```
 Expose a fork marker from the schema engine (e.g. in --version and an
@@ -979,7 +979,127 @@ a stock engine is used with fork-only features (needed by D, point
 28). Tests for match and mismatch.
 ```
 
-### [ ] Tasklet D-1: Transaction-control scanner (Rust)
+Pre-implementation review (T0d), 2026-11-30. User decisions, same
+day: design APPROVED as written (`--version` unchanged); U1 own
+counter for engine package versions; U2 two engine releases as
+proposed.
+
+Code facts: the schema engine's `--version` prints only
+`schema-engine-cli <GIT_HASH>` (structopt), which upstream TS parsing
+and snapshots depend on; its JSON-RPC methods are a fixed list
+(`json-rpc-api/src/method_names.rs`, dispatched in `core/src/rpc.rs`),
+and an unknown method gets JSON-RPC error -32601 from `jsonrpc_core`;
+`query-compiler-wasm` exports only `QueryCompiler`;
+`prisma-schema-wasm` exports no version (its version is read from
+`internals` package.json, hence the T0b PSL-line regression).
+
+- Problem: TS cannot tell a fork engine from a stock one, so a stock
+  engine would silently ignore fork-only inputs (point 28).
+- Contract: every fork engine reports `{ fork: "prisma-lossless",
+engine, commit, capabilities }`; TS requires the specific capability
+  before using a fork-only feature and fails fast otherwise.
+- Layer: the engines report identity (Rust); the TS caller that owns
+  the feature checks it (migrate for the schema engine, the client
+  build for the bundled query compiler).
+
+Solution:
+
+1. Rust: a small shared crate `libs/fork-identity` (fork name, commit
+   from `GIT_HASH`, serde struct). Schema engine: new JSON-RPC method
+   `getForkIdentity` (no database access), capabilities empty until
+   D-2 adds `applyMigrations.singleTransaction`. `--version` unchanged.
+   `query-compiler-wasm` and `prisma-schema-wasm`: exported
+   `forkIdentity()` returning the same JSON (capabilities filled by
+   A/B/C later).
+2. TS: `SchemaEngineCLI.getForkIdentity()` and
+   `assertForkCapability(name)`; -32601 or a missing capability throws
+   a typed `SchemaEngineNotForkError` naming the binary path and the
+   capability. Not called by existing commands (no behavior change);
+   D-3 calls it. Client `helpers/build.ts` asserts every bundled query
+   compiler reports the fork identity (build fails otherwise).
+   `prisma version` PSL line shows the prisma-schema-wasm commit.
+3. Release: new engine artifacts at a new version (U1), built by CI
+   (darwin/Linux schema engine; `DEFAULT_COMMIT` updated, since
+   dispatch needs the workflow on the default branch) and locally
+   (wasm), published by the user, then the switch.
+
+Rejected: changing the `--version` string (breaks upstream parsing,
+and the CLI's version probe is a different process from the one that
+applies migrations); probing support by sending the fork-only field
+and inspecting behavior (unsafe: the stock engine would act on it).
+
+Validation: Rust unit tests for the RPC method and wasm exports; TS
+unit tests for match, method-not-found and missing capability (mocked
+RPC), an integration test against the real fork binary, and a build
+assertion test for the query compiler identity.
+
+(U1) Engine artifact versions: the five engine packages are pinned at
+`7.10.1-lossless.1`, the same as the unpublished fork release. Proposed:
+engine packages get their own counter (next `7.10.1-lossless.2`),
+independent of the fork's release version; consumers pin one exact
+engine version (the engines test that pins optionalDependencies to the
+engines package version is relaxed to "one exact version for all
+three").
+
+(U2) Engine release batching: each engine release costs a CI build,
+packing, five publishes with 2FA approvals and a switch. Proposed
+order: Rust parts of T0d, D-1 and D-2, then one engine release, then
+the TS parts of T0d and D-3; later A-1, A-2, B-1, B-2, C-1, C-2 (Rust)
+as a second release, then their TS tasklets. Rust tasklets are still
+committed one by one in `prisma-engines` with their own tests.
+
+T0d evidence (2026-11-30):
+
+- Rust: `prisma-engines` `f404ba7484` (identity crate, `getForkIdentity`,
+  wasm `forkIdentity()`), released as engine release 2 (`03842a04`,
+  packages `7.10.1-lossless.2`, published by the user; shasums match the
+  verified tarballs).
+- TS: `internals` `forkIdentity.ts` (`parseForkIdentity`,
+  `assertForkCapability`, `assertForkWasmModule`) and
+  `getPrismaSchemaWasmForkIdentity`; `SchemaEngineCLI.getForkIdentity`
+  (JSON-RPC -32601 becomes `ForkEngineIdentityError`); client build
+  refuses a query compiler without the `forkIdentity` export; `prisma
+version` PSL line shows the commit again; pins moved to
+  `7.10.1-lossless.2`; `engines-version` set to `03842a04…`.
+- Against the registry release 2: `pnpm build` 44/44; package guard
+  tests 21/21; engines 21/21; internals `forkIdentity` + `resolveBinary`
+  18/18; CLI `CLI` + `Version` 7/7; client 697 passed / 1 skipped;
+  internals full suite 169 passed / 2 failed (MySQL, baseline) after the
+  generator subproblem below; lossless-json js_pg 5, js_better_sqlite3 3.
+
+T0d subproblem (found 2026-11-30 in the release-2 validation; user
+decision the same day: "fork engine or fail"):
+
+- Problem: with `enginesVersion` set to the fork commit, generators that
+  declare `requiresEngines: ['schemaEngine']` make
+  `getBinaryPathsByVersion` download a stock schema engine from
+  `binaries.prisma.sh` for every requested binary target, which now 404s
+  (7 `getGenerators` tests). Before, it silently fetched stock engines,
+  contrary to T0c's contract.
+- Contract: no engine is downloaded; a generator gets the fork schema
+  engine for a requested binary target only if that target is served by
+  the platform package of the current machine (e.g. `rhel-openssl-3.0.x`
+  and `debian-openssl-3.0.x` share one package), resolved as
+  `resolveBinary` does (explicit override, then the platform package);
+  any other requested target fails fast with an error naming the target
+  and the supported ones.
+- Layer: `internals/src/get-generators/utils/getBinaryPathsByVersion.ts`
+  (the only place generators get engine paths); the Netlify target
+  augmentation and `binaryPathsOverride` keep their meaning.
+- Rejected: keeping the stock hash so downloads keep working (stock
+  engines reach generators; "Default Engines Hash" no longer names the
+  fork engines); refusing every request (needlessly breaks a generator
+  asking for the current platform).
+- Validation: `getGenerators` tests updated to the new contract (native
+  target served from the platform package path; foreign targets fail
+  with the new error); a unit test that no download happens.
+- Done: fixtures `valid-minimal-schema.prisma` and
+  `missing-models-sqlite-schema.prisma` ask for `native` (they asked for
+  Intel `darwin` and `darwin-arm64`, which upstream downloaded); the two
+  env-var tests with foreign targets now assert the new error;
+  `getGenerators` 16/16; `assertTargetServedByThisMachine` 6/6.
+
+### [DONE] Tasklet D-1: Transaction-control scanner (Rust)
 
 ```
 In sql-schema-connector, add a PostgreSQL lexical scanner that skips
@@ -999,7 +1119,64 @@ tests for every case, including the generated enum block.
 PAAPI correction 2: one splitter. D-2 executes D-1's statement list;
 the original script is never re-split.
 
-### [ ] Tasklet D-2: Single-transaction apply (Rust)
+Pre-implementation review (D-1), 2026-11-30:
+
+- Problem: wrapping all pending migrations in one transaction is unsafe
+  if a script ends the transaction itself (`COMMIT`, `END`, ...) or
+  contains statements PostgreSQL refuses inside a transaction block.
+- Contract: before any write, every pending script is either reduced to
+  a list of statements that are safe inside one outer transaction, or
+  refused with the migration, the statement number and the reason.
+  Anything the scanner cannot classify with certainty is refused.
+- Layer: `sql-schema-connector`, PostgreSQL flavour (pure function, no
+  I/O), new module `flavour/postgres/single_transaction_script.rs`.
+- Solution: a lexer over the script (byte indices; all delimiters are
+  ASCII) with states for `--` and nested `/* */` comments, `'...'` with
+  `''`, `E'...'` with backslash escapes, `"..."` with `""`, and
+  `$tag$...$tag$` (tag empty or an identifier; `$1` is not a quote).
+  Top-level `;` ends a statement; comment-only statements are dropped.
+  Each statement's top-level words (outside quotes and comments,
+  uppercased) classify it:
+  - exact `BEGIN` opens a wrapper, the next exact `COMMIT` closes it;
+    both are dropped. Nested `BEGIN`, unmatched `BEGIN` at end of
+    script and stray `COMMIT` are refused.
+  - refused as transaction control: `BEGIN`/`COMMIT` with any extra
+    words (`BEGIN ISOLATION LEVEL ...`, `COMMIT AND CHAIN`), `START
+TRANSACTION`, `END`, `ABORT`, `ROLLBACK` (except `ROLLBACK [WORK |
+TRANSACTION] TO ...`), `PREPARE TRANSACTION`, `COMMIT PREPARED`,
+    `ROLLBACK PREPARED`.
+  - refused as not runnable in a transaction block: `CREATE [UNIQUE]
+INDEX ... CONCURRENTLY`, `DROP INDEX CONCURRENTLY`, `REINDEX` with
+    `CONCURRENTLY` or of a `DATABASE`/`SYSTEM`, `VACUUM`, `CREATE
+DATABASE`, `ALTER SYSTEM` (the spec's list), plus, from the
+    PostgreSQL documentation of the same restriction, `DROP DATABASE`,
+    `CREATE/DROP TABLESPACE`, bare `CLUSTER`, `DISCARD ALL` and
+    `CREATE/ALTER/DROP SUBSCRIPTION` (conservative).
+  - refused: SQL-standard function bodies (`BEGIN ATOMIC` in `CREATE
+FUNCTION/PROCEDURE`), whose inner `;` a lexical splitter cannot
+    handle; unterminated quotes or comments.
+  - allowed: `SAVEPOINT`, `RELEASE`, `ROLLBACK TO` (they do not end
+    the transaction), so a kept wrapper may contain them (open point
+    from Z, settled here).
+- Rejected: reusing sqlparser's splitter (it does not parse every
+  statement and falls back to one unsplit script, so it cannot fail
+  closed, see point 24); regex matching on raw text (comments and
+  quoted text would cause false positives and misses).
+- Validation: Rust unit tests for every rule above, the generated enum
+  migration (`postgres/renderer.rs` wrapper), quoting edge cases
+  (`$tag$` with `;` and `COMMIT` inside, `E'\''`, nested comments) and
+  statement numbering in refusals.
+
+D-1 evidence (2026-11-30): committed in `prisma-engines` as
+`54a19ff814`. 18 unit tests pass (`cargo test -p sql-schema-connector
+--features all-native --lib single_transaction_script`), covering every
+rule above, the generated enum wrapper, whole-file and multiple
+wrappers, savepoints, quoting and comment edge cases, `$1` and `a$b`,
+non-ASCII text, unterminated text and refusal excerpts; `cargo fmt` and
+clippy `-D warnings` clean. Until D-2 calls it, the module carries
+`#[expect(dead_code)]`, which D-2 removes.
+
+### [DONE] Tasklet D-2: Single-transaction apply (Rust)
 
 ```
 Add #[serde(default)] single_transaction: bool to ApplyMigrationsInput.
@@ -1019,6 +1196,93 @@ Engine tests against PostgreSQL for commit, rollback and refusal.
 PAAPI corrections 3 and 4: checksum of the original file; under the
 lock, list history, scan that pending set, then BEGIN.
 
+Pre-implementation review (D-2), 2026-11-30:
+
+- Code facts: `initialize` both checks that an uninitialized database
+  is empty (P3005) and creates `_prisma_migrations`; persistence and
+  scripts run on the connector's single connection; on failure the
+  existing path records a failed step and raises P3018, whose text tells
+  the user to recover with `migrate resolve`, which is wrong after a
+  full rollback.
+- Contract: with `singleTransaction`, either every pending migration
+  and its history row commit together or nothing changes (no history
+  rows, no `_prisma_migrations` created by this run), and the error
+  says so; other providers are refused before anything is touched.
+- Layer: `schema-commands` `apply_migrations` orchestrates; new
+  `SchemaConnector` methods with a default "not supported" error
+  (`prepare_single_transaction_script`, `begin_transaction`,
+  `commit_transaction`, `rollback_transaction`,
+  `apply_prepared_statements`) implemented for PostgreSQL only.
+- Solution: `#[serde(default)] single_transaction: bool` on
+  `ApplyMigrationsInput`. When set: refuse unless `connector_type()`
+  is `postgresql` (CockroachDB, MySQL, SQLite, SQL Server refused);
+  acquire the lock; list history (table missing means everything is
+  pending; failed rows are reported as today); run D-1 on every pending
+  script before any write; `BEGIN`; `initialize` (creates the table
+  inside the transaction); per migration: record started (checksum of
+  the original file), apply D-1's statements, record step and finished;
+  `COMMIT`. On any error after `BEGIN`: `ROLLBACK`, no failed-step
+  write, and a fork error naming the migration, statement number and
+  database error, ending "Nothing was applied". The schema engine adds
+  the capability `applyMigrations.singleTransaction` (T0d).
+- Errors (user decision 2026-11-30: new fork codes instead of the
+  plan's P3018): new fork-only user-facing codes in a range upstream does not
+  use, P3901 (failed and rolled back), P3902 (script refused, D-1) and
+  P3903 (provider not supported).
+- Rejected: calling the existing per-migration path inside a transaction
+  (it re-splits and records failed steps, both forbidden here); a
+  separate connection for history writes (would escape the
+  transaction).
+- Validation: engine tests against local PostgreSQL in
+  `sql-migration-tests` (commit of several migrations; rollback leaves
+  no tables, no rows and no `_prisma_migrations`; refusal applies
+  nothing; generated enum wrapper applied; stray `COMMIT` refused;
+  stored checksum equals the original file's; non-PostgreSQL refused),
+  plus the existing apply-migrations tests unchanged.
+
+D-2 implementation note: instead of five connector primitives, one
+`SchemaConnector::apply_migrations_in_single_transaction(migrations,
+namespaces, filters)` (default: P3903) keeps `BEGIN`/`COMMIT` inside
+the SQL connector; it uses a private `SqlConnector::
+execute_prepared_statement` (PostgreSQL native only; the driver-adapter
+connection and other flavours return an error). The command layer
+refuses non-PostgreSQL providers before the lock. The statement error
+formatting of `apply_migration_script` was extracted into a shared
+helper (behavior unchanged; covered by the existing error tests).
+
+D-2 evidence (2026-11-30), engine tests against a throwaway
+`postgres:18-alpine` container (PostgreSQL 18.6, port 54399, removed
+afterwards; the local server was not used because the engine harness
+drops and creates databases named after test functions):
+
+- New `sql-migration-tests` `apply_migrations::single_transaction`
+  10/10 on PostgreSQL (9 PostgreSQL tests confirmed run by their
+  databases in the container) and the provider-refusal test on SQLite:
+  commit of several migrations with history rows, checksums equal to
+  the original files and `applied_steps_count` 1; only pending
+  migrations applied; a failing statement rolls back everything (no
+  tables, no `_prisma_migrations`, P3901 naming migration, statement 2
+  and 42P01); a failure after an earlier normal apply leaves the
+  existing history untouched; `CREATE INDEX CONCURRENTLY` refused
+  before any write (P3902, exact message); stray `COMMIT` refused (D9);
+  whole-file wrapper applied with the original checksum (D7); generated
+  enum wrapper applied (D8); a non-empty uninitialized database gives
+  P3005 with nothing created; other providers refused with P3903.
+- Regression on PostgreSQL: `apply_migrations` 31/31, `errors` 34/34,
+  `advisory_locking` 1/1, `migration_persistence_tests` 6/6,
+  `migrations::postgres` 43 passed / 7 failed, all 7 needing the
+  `vector` extension that the image lacks (environment);
+  `migration_with_shadow_database` failed only on a rerun against the
+  persistent `postgres` database (not idempotent) and passed after
+  resetting it. On SQLite: `apply_migrations` 31/31.
+- `schema-engine-cli` `cli_tests` 27 passed on PostgreSQL;
+  `introspect_multi_postgres_force` failed once in the parallel run and
+  passed alone. `getForkIdentity` now reports
+  `applyMigrations.singleTransaction`.
+- Builds: native `schema-engine-cli`; wasm `schema-engine-wasm` with
+  `postgresql` and with `sqlite` only (no warnings); `cargo fmt` and
+  clippy `-D warnings` clean for the touched crates.
+
 ### [ ] Tasklet D-3: migrate deploy --single-transaction (TS)
 
 ```
@@ -1030,6 +1294,84 @@ packages/migrate against local PostgreSQL, D6 per the amendment, D7
 also asserting the stored checksum equals the original file's.
 Docs: lock timeout, ALTER TYPE ADD VALUE limit, long-lock warning.
 ```
+
+Pre-implementation review (D-3), 2026-11-30:
+
+- Problem: users need the flag, and a stock or older engine must not
+  silently ignore it (point 28); non-PostgreSQL providers must be
+  refused before anything happens.
+- Contract: `migrate deploy --single-transaction` either applies every
+  pending migration and its history row or nothing; it refuses
+  non-PostgreSQL providers and engines without the capability before
+  any side effect (including creating a missing database).
+- Layer: CLI command (`MigrateDeploy`: flag, help, provider check,
+  early capability check), `Migrate.applyMigrations({ singleTransaction
+})` (asserts the capability itself, so no caller can bypass it), the
+  engine input type (`singleTransaction?`), `SchemaEngineCLI` (T0d
+  `getForkIdentity`, -32601 mapped to `ForkEngineIdentityError`).
+- Rejected: checking the engine version string (not tied to the
+  capability); sending the flag and inspecting the outcome (a stock
+  engine would apply non-atomically).
+- Docs: the help text states the guarantee, the refusals, the enum
+  `ADD VALUE` limit, that locks are held until the end, and the 10 s
+  lock wait. There is no completion file for `migrate deploy`, so none
+  is added.
+- Tests (`packages/migrate`, local PostgreSQL, D1-D9 as defined by the
+  PAAPI spec, received 2026-11-30): D1 one transaction (history rows
+  and new tables share one `xmin`), D2 rollback (P3901, no tables, no
+  `_prisma_migrations`) plus its no-flag control (P3018, failed row),
+  D3 only pending applied in one transaction, D4 refusal before any
+  write (P3902), D5 enum value used in the same transaction (P3901,
+  55P04, nothing applied), D6 concurrent deploys, D7 whole-file wrapper
+  with the original checksum, D8 generated enum block, D9 stray
+  `COMMIT`; SQLite refused before touching the database; a stand-in
+  stock engine answering -32601 fails fast.
+- D5 correction (2026-11-30, reported to the PAAPI session): PostgreSQL
+  allows using a value added by `ALTER TYPE ... ADD VALUE` in the same
+  transaction when the enum type was created in that transaction, so the
+  spec's D5 (with `001` creating "Kind" in the same deploy) exits 0. D5
+  now applies `001` with a normal deploy first, then `002`+`003` with
+  the flag (P3901, 55P04, nothing applied); a D5 variant asserts the
+  same-transaction case succeeds. The help text's enum note says "added
+  to an existing enum".
+
+D-3 evidence (2026-11-30): `MigrateDeploySingleTransaction.test.ts`
+13/13 on local PostgreSQL (`prisma_test_db-` names; the per-test
+database is dropped by its teardown) and SQLite, against the registry
+release 2; full migrate suite 351 passed / 33 failed, the failing set
+identical to the T0c run (MySQL down, database-name snapshots).
+
+Engine release 2 (U2, first batch: T0d Rust, D-1, D-2), procedure:
+
+1. Build both wasm packages locally at the release commit after
+   `cargo clean -p prisma-schema-build -p query-compiler-wasm -p
+build-utils --release --target wasm32-unknown-unknown`: build-utils'
+   build script declares no rerun trigger, so a cached build keeps an
+   older `GIT_HASH` (observed: `c7493e27` survived even with `GIT_HASH`
+   exported). The build script now fails unless every wasm file embeds
+   the release commit. Release 2: all 10 query-compiler files and
+   prisma-schema-wasm embed `03842a04…`; `forkIdentity()` reports it.
+2. Set `DEFAULT_COMMIT` in `build-lossless-schema-engine.yml` to the
+   release commit (release 2: `prisma-engines` `791c6c9e67`); the user pushes; CI builds the three schema-engine
+   binaries; the user downloads them; checksums and `getForkIdentity`
+   checked; pack with `script/pack-schema-engine-package.sh`.
+3. The user publishes the five packages at `7.10.1-lossless.2` (tags
+   `lossless`, `latest`).
+   Release 2 evidence: CI run 46591878343 (push of `791c6c9e67`,
+   commit `03842a04`) green on all three jobs; zip digests
+   `cf60ce32…` (darwin), `afbfb184…` (x64), `e3dcffd9…` (arm64) match;
+   `build-info.txt`: commit `03842a04…`, GLIBC_2.16 / 2.18, macOS 11.0.
+   From the packed tarballs: darwin (no quarantine attribute) and
+   linux-arm64 (arm64 `node:22-bookworm-slim` with libssl3) print
+   `schema-engine-cli 03842a04…` and answer `getForkIdentity` with
+   `applyMigrations.singleTransaction`; x64 `--version` verified on the
+   CI runner. Packed shasums: query-compiler-wasm `ee76f699…`,
+   prisma-schema-wasm `f4d87196…`, schema-engine-darwin-arm64
+   `12d04eb2…`, linux-x64 `c532d75a…`, linux-arm64 `a6049a72…`.
+4. Switch `prisma`: the five pins, `minimumReleaseAgeExclude`,
+   `engines-version` `enginesVersion` set to the release commit (the
+   fork's engines, shown as "Default Engines Hash"), lockfile; then the
+   T0d TS and D-3 validation, commits.
 
 ### [ ] Tasklet A-1: DbClock value through the engine (Rust)
 

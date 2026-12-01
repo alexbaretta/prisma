@@ -4,7 +4,7 @@ datasource db {
 
 generator gen {
   provider      = "predefined-generator"
-  binaryTargets = ["darwin"]
+  binaryTargets = ["native"]
 }
 
 model User {

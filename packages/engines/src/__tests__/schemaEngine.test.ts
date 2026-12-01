@@ -63,11 +63,14 @@ describe('SCHEMA_ENGINE_PACKAGE_BY_BINARY_TARGET', () => {
     })
   })
 
-  test('every platform package is an exact-version optional dependency, and nothing else is', () => {
+  test('every platform package is an optional dependency pinned to one exact version, and nothing else is', () => {
+    // Engine packages have their own version counter (decision U1), independent of this package's version.
     const packages = Array.from(new Set(Object.values(SCHEMA_ENGINE_PACKAGE_BY_BINARY_TARGET))).sort()
-    expect(packageJson.optionalDependencies).toEqual(
-      Object.fromEntries(packages.map((name) => [name, packageJson.version])),
-    )
+    const optional: Record<string, string> = packageJson.optionalDependencies
+    expect(Object.keys(optional).sort()).toEqual(packages)
+    const versions = new Set(Object.values(optional))
+    expect(versions.size).toBe(1)
+    expect(Array.from(versions)[0]).toMatch(/^\d+\.\d+\.\d+-lossless\.\d+$/)
   })
 })
 

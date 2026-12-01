@@ -90,7 +90,7 @@ export class Version implements Command {
       ['Node.js', process.version],
       ['TypeScript', typescriptVersion],
       ['Query Compiler', 'enabled'],
-      ['PSL', `@prisma-lossless/prisma-schema-wasm ${wasm.prismaSchemaWasmVersion}`],
+      ['PSL', `@prisma-lossless/prisma-schema-wasm ${wasm.prismaSchemaWasmVersion} (${getPslCommit()})`],
       ...schemaEngineRows,
 
       ['Default Engines Hash', enginesVersion],
@@ -147,4 +147,13 @@ function createHelp(identity: CliDistributionIdentity): string {
     -h, --help     Display this help message
         --json     Output JSON
 `)
+}
+
+/** The prisma-engines commit of the bundled prisma-schema-wasm, or why it is unknown. */
+function getPslCommit(): string {
+  try {
+    return wasm.getPrismaSchemaWasmForkIdentity().commit
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error)
+  }
 }

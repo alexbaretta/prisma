@@ -788,8 +788,8 @@ importers:
         specifier: 7.10.1-lossless.1
         version: link:../param-graph-builder
       '@prisma-lossless/query-compiler-wasm':
-        specifier: 7.10.1-lossless.1
-        version: 7.10.1-lossless.1
+        specifier: 7.10.1-lossless.2
+        version: 7.10.1-lossless.2
       '@prisma-lossless/query-plan-executor':
         specifier: 7.10.1-lossless.1
         version: link:../query-plan-executor
@@ -1305,14 +1305,14 @@ importers:
         version: 5.4.5
     optionalDependencies:
       '@prisma-lossless/schema-engine-darwin-arm64':
-        specifier: 7.10.1-lossless.1
-        version: 7.10.1-lossless.1
+        specifier: 7.10.1-lossless.2
+        version: 7.10.1-lossless.2
       '@prisma-lossless/schema-engine-linux-arm64-openssl-3.0.x':
-        specifier: 7.10.1-lossless.1
-        version: 7.10.1-lossless.1
+        specifier: 7.10.1-lossless.2
+        version: 7.10.1-lossless.2
       '@prisma-lossless/schema-engine-linux-x64-openssl-3.0.x':
-        specifier: 7.10.1-lossless.1
-        version: 7.10.1-lossless.1
+        specifier: 7.10.1-lossless.2
+        version: 7.10.1-lossless.2
 
   packages/engines-version: {}
 
@@ -1432,8 +1432,8 @@ importers:
         specifier: 7.10.1-lossless.1
         version: link:../dmmf
       '@prisma-lossless/prisma-schema-wasm':
-        specifier: 7.10.1-lossless.1
-        version: 7.10.1-lossless.1
+        specifier: 7.10.1-lossless.2
+        version: 7.10.1-lossless.2
       '@streamparser/json':
         specifier: 0.0.22
         version: 0.0.22
@@ -1621,8 +1621,8 @@ importers:
         specifier: 7.10.1-lossless.1
         version: link:../get-platform
       '@prisma-lossless/prisma-schema-wasm':
-        specifier: 7.10.1-lossless.1
-        version: 7.10.1-lossless.1
+        specifier: 7.10.1-lossless.2
+        version: 7.10.1-lossless.2
       '@prisma-lossless/schema-files-loader':
         specifier: 7.10.1-lossless.1
         version: link:../schema-files-loader
@@ -1936,8 +1936,8 @@ importers:
   packages/schema-files-loader:
     dependencies:
       '@prisma-lossless/prisma-schema-wasm':
-        specifier: 7.10.1-lossless.1
-        version: 7.10.1-lossless.1
+        specifier: 7.10.1-lossless.2
+        version: 7.10.1-lossless.2
       fs-extra:
         specifier: 11.3.0
         version: 11.3.0
@@ -3951,25 +3951,25 @@ packages:
     peerDependencies:
       prettier: '*'
 
-  '@prisma-lossless/prisma-schema-wasm@7.10.1-lossless.1':
-    resolution: {integrity: sha512-+cXPldtM3nfl5q17/9kbABSynlLQSd5JjGsXEVwtkz0kHAR6lRyxZx2w+YHU0upeitQ3WMn0ppGdde+6QwI0FQ==}
+  '@prisma-lossless/prisma-schema-wasm@7.10.1-lossless.2':
+    resolution: {integrity: sha512-PiuWWH9NNWo04cU0cbXmpIqEA1An/XpYfu+18GM1Kz7K1XNRzsQQzZUu1+/ZkMXDwY29HC6uyneES3RoFL5P/w==}
 
-  '@prisma-lossless/query-compiler-wasm@7.10.1-lossless.1':
-    resolution: {integrity: sha512-sbOqYJMP75eo6XrN7leTHN6jH6rQ/lRRI1b0TBiKebtMXFqPycERNdo29uVKNJBpZE8ULkufZZN/GEckfnOyxg==}
+  '@prisma-lossless/query-compiler-wasm@7.10.1-lossless.2':
+    resolution: {integrity: sha512-qFG6XEyKYDhRsoIzgezHJaCXnz0J0LG8paac6K/4MCLf8pFZetMeHUTumN8peM9pACzu1H3vxcesePQ0L12TAw==}
 
-  '@prisma-lossless/schema-engine-darwin-arm64@7.10.1-lossless.1':
-    resolution: {integrity: sha512-4jhW0f1THkwgQ98uwC+tzRKmMzC4ZfSaEU5aSjGCZHixgDsEW/M5fKFhl6t2WgVrWOsXMcmOGXyPyD1BsBUtkw==}
+  '@prisma-lossless/schema-engine-darwin-arm64@7.10.1-lossless.2':
+    resolution: {integrity: sha512-qNLWaThqbc4wVVfyi5uKL4tzj61m74ktvl6gMCOYaweT6s2GaqyA75bejoXSlaquHtUHEQm/sqRRiIHp9Mn4QQ==}
     cpu: [arm64]
     os: [darwin]
 
-  '@prisma-lossless/schema-engine-linux-arm64-openssl-3.0.x@7.10.1-lossless.1':
-    resolution: {integrity: sha512-YSlstuLujGQ6i0dPlBYZ7B/nufwV2BvTIlfrvT8BM+uYiUGWdCmFXBLr3muS7UJTWldnr+0tDbXQyInkyeTmjA==}
+  '@prisma-lossless/schema-engine-linux-arm64-openssl-3.0.x@7.10.1-lossless.2':
+    resolution: {integrity: sha512-gNUIm/Ia5EP/YkGS6Eh7VtVQwxD5cSvClzws6CPrydDKS4yAoH+2ChdN6W/z8zOiVnAsIooVDUHDznyQv4Rj1w==}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@prisma-lossless/schema-engine-linux-x64-openssl-3.0.x@7.10.1-lossless.1':
-    resolution: {integrity: sha512-AlX0peSsnWr51ZOXe20CnKT3TkaYqtbYd8guCIWa+piSfj4B/V9cD2YX4zWlPyiPvsGvwCYMQ5e4sDCHlW09QQ==}
+  '@prisma-lossless/schema-engine-linux-x64-openssl-3.0.x@7.10.1-lossless.2':
+    resolution: {integrity: sha512-w70VslIjFLNYpx9ikGaCeBADIB6fzzYx5ENcZUhnrsgknt9PcLCTHSV8bPunygDmeVVtuTdNhb6Q68DQOoI14g==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
@@ -10936,17 +10936,17 @@ snapshots:
       make-synchronized: 0.4.2
       prettier: 3.5.3
 
-  '@prisma-lossless/prisma-schema-wasm@7.10.1-lossless.1': {}
+  '@prisma-lossless/prisma-schema-wasm@7.10.1-lossless.2': {}
 
-  '@prisma-lossless/query-compiler-wasm@7.10.1-lossless.1': {}
+  '@prisma-lossless/query-compiler-wasm@7.10.1-lossless.2': {}
 
-  '@prisma-lossless/schema-engine-darwin-arm64@7.10.1-lossless.1':
+  '@prisma-lossless/schema-engine-darwin-arm64@7.10.1-lossless.2':
     optional: true
 
-  '@prisma-lossless/schema-engine-linux-arm64-openssl-3.0.x@7.10.1-lossless.1':
+  '@prisma-lossless/schema-engine-linux-arm64-openssl-3.0.x@7.10.1-lossless.2':
     optional: true
 
-  '@prisma-lossless/schema-engine-linux-x64-openssl-3.0.x@7.10.1-lossless.1':
+  '@prisma-lossless/schema-engine-linux-x64-openssl-3.0.x@7.10.1-lossless.2':
     optional: true
 
   '@prisma/ppg@1.0.1':

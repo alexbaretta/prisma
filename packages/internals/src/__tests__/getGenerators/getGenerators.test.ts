@@ -85,7 +85,7 @@ describe('getGenerators', () => {
 
       generator gen {
         provider      = "predefined-generator"
-        binaryTargets = ["darwin"]
+        binaryTargets = ["native"]
       }
 
       model User {
@@ -106,14 +106,14 @@ describe('getGenerators', () => {
       }
     `)
 
-    expect(omit(generators[0].options!.generator, ['output'])).toMatchInlineSnapshot(`
+    // The fixture asks for "native": the resolved target is this machine's.
+    const generator = omit(generators[0].options!.generator, ['output'])
+    expect(generator.binaryTargets).toEqual([
+      { fromEnvVar: null, value: await getBinaryTargetForCurrentPlatform(), native: true },
+    ])
+
+    expect(omit(generator, ['binaryTargets'])).toMatchInlineSnapshot(`
       {
-        "binaryTargets": [
-          {
-            "fromEnvVar": null,
-            "value": "darwin",
-          },
-        ],
         "config": {},
         "name": "gen",
         "previewFeatures": [],
@@ -381,186 +381,40 @@ describe('getGenerators', () => {
   it('basic - binaryTargets as env var - darwin, windows, debian', async () => {
     process.env.BINARY_TARGETS_ENV_VAR_TEST =
       '["darwin", "darwin-arm64", "windows", "debian-openssl-1.1.x", "debian-openssl-3.0.x"]'
-
     const schemaContext = await loadSchemaContext({
       schemaPath: { cliProvidedPath: path.join(__dirname, 'valid-minimal-schema-binaryTargets-env-var.prisma') },
     })
-    const generators = await getGenerators({
-      schemaContext,
-      registry,
-      cliCommand: 'prisma',
-    })
 
-    expect(generators.map((g) => g.manifest)).toMatchInlineSnapshot(`
-      [
-        {
-          "defaultOutput": "/project",
-          "denylist": [
-            "SomeForbiddenType",
-          ],
-          "prettyName": "This is a pretty name",
-          "requiresEngines": [
-            "schemaEngine",
-          ],
-        },
-      ]
-    `)
-
-    expect(pick(generators[0].options!, ['datamodel', 'datasources', 'otherGenerators'])).toMatchInlineSnapshot(`
-      {
-        "datamodel": "datasource db {
-        provider = "sqlite"
-      }
-
-      generator gen_env {
-        provider      = "predefined-generator"
-        binaryTargets = env("BINARY_TARGETS_ENV_VAR_TEST")
-      }
-
-      model User {
-        id   Int    @id
-        name String
-      }
-      ",
-        "datasources": [
-          {
-            "activeProvider": "sqlite",
-            "name": "db",
-            "provider": "sqlite",
-            "schemas": [],
-            "sourceFilePath": "valid-minimal-schema-binaryTargets-env-var.prisma",
-          },
-        ],
-        "otherGenerators": [],
-      }
-    `)
-
-    expect(omit(generators[0].options!.generator, ['output'])).toMatchInlineSnapshot(`
-      {
-        "binaryTargets": [
-          {
-            "fromEnvVar": null,
-            "value": "darwin",
-          },
-          {
-            "fromEnvVar": null,
-            "value": "darwin-arm64",
-          },
-          {
-            "fromEnvVar": null,
-            "value": "windows",
-          },
-          {
-            "fromEnvVar": null,
-            "value": "debian-openssl-1.1.x",
-          },
-          {
-            "fromEnvVar": null,
-            "value": "debian-openssl-3.0.x",
-          },
-        ],
-        "config": {},
-        "name": "gen_env",
-        "previewFeatures": [],
-        "provider": {
-          "fromEnvVar": null,
-          "value": "predefined-generator",
-        },
-        "sourceFilePath": "valid-minimal-schema-binaryTargets-env-var.prisma",
-      }
-    `)
-
-    expect(ctx.mocked['console.log'].mock.calls.join('\n')).toMatchInlineSnapshot(`""`)
-    expect(ctx.mocked['console.info'].mock.calls.join('\n')).toMatchInlineSnapshot(`""`)
-    expect(ctx.mocked['console.warn'].mock.calls.join('\n')).toMatchInlineSnapshot(`""`)
-    expect(ctx.mocked['console.error'].mock.calls.join('\n')).toMatchInlineSnapshot(`""`)
-
-    generators.forEach((g) => g.stop())
+    // Prisma Lossless fork: engines are not downloaded, so a generator cannot get the
+    // schema engine for a binary target other than this machine's.
+    await expect(
+      getGenerators({
+        schemaContext,
+        registry,
+        cliCommand: 'prisma',
+      }),
+    ).rejects.toThrow(
+      'A generator requested the schema engine for binary target "darwin", but Prisma Lossless does not download engines',
+    )
   })
 
   it('basic - binaryTargets as env var - linux-musl (missing current platform)', async () => {
     process.env.BINARY_TARGETS_ENV_VAR_TEST = '["linux-musl"]'
-
     const schemaContext = await loadSchemaContext({
       schemaPath: { cliProvidedPath: path.join(__dirname, 'valid-minimal-schema-binaryTargets-env-var.prisma') },
     })
-    const generators = await getGenerators({
-      schemaContext,
-      registry,
-      cliCommand: 'prisma',
-    })
 
-    expect(generators.map((g) => g.manifest)).toMatchInlineSnapshot(`
-      [
-        {
-          "defaultOutput": "/project",
-          "denylist": [
-            "SomeForbiddenType",
-          ],
-          "prettyName": "This is a pretty name",
-          "requiresEngines": [
-            "schemaEngine",
-          ],
-        },
-      ]
-    `)
-
-    expect(pick(generators[0].options!, ['datamodel', 'datasources', 'otherGenerators'])).toMatchInlineSnapshot(`
-      {
-        "datamodel": "datasource db {
-        provider = "sqlite"
-      }
-
-      generator gen_env {
-        provider      = "predefined-generator"
-        binaryTargets = env("BINARY_TARGETS_ENV_VAR_TEST")
-      }
-
-      model User {
-        id   Int    @id
-        name String
-      }
-      ",
-        "datasources": [
-          {
-            "activeProvider": "sqlite",
-            "name": "db",
-            "provider": "sqlite",
-            "schemas": [],
-            "sourceFilePath": "valid-minimal-schema-binaryTargets-env-var.prisma",
-          },
-        ],
-        "otherGenerators": [],
-      }
-    `)
-
-    expect(omit(generators[0].options!.generator, ['output'])).toMatchInlineSnapshot(`
-      {
-        "binaryTargets": [
-          {
-            "fromEnvVar": null,
-            "value": "linux-musl",
-          },
-        ],
-        "config": {},
-        "name": "gen_env",
-        "previewFeatures": [],
-        "provider": {
-          "fromEnvVar": null,
-          "value": "predefined-generator",
-        },
-        "sourceFilePath": "valid-minimal-schema-binaryTargets-env-var.prisma",
-      }
-    `)
-
-    const consoleLog = stripVTControlCharacters(ctx.mocked['console.log'].mock.calls.join('\n'))
-    expect(consoleLog).toContain('Warning: Your current platform')
-    expect(consoleLog).toContain(`s not included in your generator's \`binaryTargets\` configuration`)
-    expect(ctx.mocked['console.info'].mock.calls.join('\n')).toMatchInlineSnapshot(`""`)
-    expect(ctx.mocked['console.warn'].mock.calls.join('\n')).toMatchInlineSnapshot(`""`)
-    expect(ctx.mocked['console.error'].mock.calls.join('\n')).toMatchInlineSnapshot(`""`)
-
-    generators.forEach((g) => g.stop())
+    // Prisma Lossless fork: engines are not downloaded, so a generator cannot get the
+    // schema engine for a binary target other than this machine's.
+    await expect(
+      getGenerators({
+        schemaContext,
+        registry,
+        cliCommand: 'prisma',
+      }),
+    ).rejects.toThrow(
+      'A generator requested the schema engine for binary target "linux-musl", but Prisma Lossless does not download engines',
+    )
   })
 
   test('filter generator names', async () => {

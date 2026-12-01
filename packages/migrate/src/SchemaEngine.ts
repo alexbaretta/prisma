@@ -1,4 +1,4 @@
-import { type MigrateTypes } from '@prisma-lossless/internals'
+import { type ForkIdentity, type MigrateTypes } from '@prisma-lossless/internals'
 
 import type { EngineArgs, EngineResults } from './types'
 
@@ -10,6 +10,12 @@ export interface SchemaEngine {
    * This is the command behind prisma migrate deploy.
    */
   applyMigrations(input: EngineArgs.ApplyMigrationsInput): Promise<EngineResults.ApplyMigrationsOutput>
+
+  /**
+   * Prisma Lossless fork: the engine's fork identity and capabilities. Only the
+   * schema engine binary implements it.
+   */
+  getForkIdentity?(): Promise<ForkIdentity>
 
   /**
    * Create the logical database from the Prisma schema.

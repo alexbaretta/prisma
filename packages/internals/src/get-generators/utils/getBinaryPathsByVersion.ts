@@ -1,23 +1,36 @@
-import { enginesVersion } from '@prisma-lossless/engines'
-import type { BinaryDownloadConfiguration, DownloadOptions } from '@prisma-lossless/fetch-engine'
-import { download } from '@prisma-lossless/fetch-engine'
-import type { BinaryPaths, BinaryTargetsEnvValue } from '@prisma-lossless/generator'
+import { isSchemaEngineBinaryTarget, SCHEMA_ENGINE_PACKAGE_BY_BINARY_TARGET } from '@prisma-lossless/engines'
+import type { BinaryPaths } from '@prisma-lossless/generator'
 import type { BinaryTarget } from '@prisma-lossless/get-platform'
-import { ensureDir } from 'fs-extra'
-import path from 'path'
 
-import { mapKeys } from '../../utils/mapKeys'
+import { resolveBinary } from '../../resolveBinary'
 import { parseAWSNodejsRuntimeEnvVarVersion } from '../../utils/parseAWSNodejsRuntimeEnvVarVersion'
 import type { GetBinaryPathsByVersionInput } from '../getGenerators'
-import { binaryTypeToEngineType } from '../utils/binaryTypeToEngineType'
 import { engineTypeToBinaryType } from '../utils/engineTypeToBinaryType'
+
+/**
+ * Prisma Lossless fork: throws unless the schema engine of this machine, whose
+ * binary target is `current`, also serves `requested` (both resolve to the same
+ * platform package, e.g. `debian-openssl-3.0.x` and `rhel-openssl-3.0.x`).
+ */
+export function assertTargetServedByThisMachine(requested: BinaryTarget, current: BinaryTarget): void {
+  if (requested === current) return
+  if (
+    isSchemaEngineBinaryTarget(requested) &&
+    isSchemaEngineBinaryTarget(current) &&
+    SCHEMA_ENGINE_PACKAGE_BY_BINARY_TARGET[requested] === SCHEMA_ENGINE_PACKAGE_BY_BINARY_TARGET[current]
+  ) {
+    return
+  }
+  throw new Error(
+    `A generator requested the schema engine for binary target "${requested}", but Prisma Lossless does not ` +
+      `download engines: it can only provide the schema engine of this machine (binary target "${current}"). ` +
+      `Remove "${requested}" from the generator's binaryTargets, or run generate on a "${requested}" machine.`,
+  )
+}
 
 export async function getBinaryPathsByVersion({
   neededVersions,
   detectBinaryTarget,
-  version,
-  printDownloadProgress,
-  skipDownload,
   binaryPathsOverride,
 }: GetBinaryPathsByVersionInput): Promise<{
   binaryPathsByVersion: Record<string, BinaryPaths>
@@ -80,39 +93,20 @@ export async function getBinaryPathsByVersion({
       }
     }
 
-    // download
-    let binaryTargetBaseDir = eval(`require('path').join(__dirname, '..')`)
+    // Prisma Lossless fork: nothing is downloaded. Each requested engine is the
+    // fork schema engine resolved for the current machine, which can serve
+    // only the binary targets its platform package serves.
+    for (const engine of neededVersion.engines) {
+      // engines covered by `binaryPathsOverride` are set below
+      if (binaryPathsOverride?.[engine]) continue
 
-    if (version !== currentVersion) {
-      binaryTargetBaseDir = path.join(binaryTargetBaseDir, `./engines/${currentVersion}/`)
-      await ensureDir(binaryTargetBaseDir).catch((e) => console.error(e))
-    }
-
-    const binariesConfig: BinaryDownloadConfiguration = neededVersion.engines.reduce((acc, curr) => {
-      // only download the binary, of not already covered by the `binaryPathsOverride`
-      if (!binaryPathsOverride?.[curr]) {
-        acc[engineTypeToBinaryType(curr)] = binaryTargetBaseDir
+      const enginePaths: Partial<Record<BinaryTarget, string>> = {}
+      for (const { value } of neededVersion.binaryTargets) {
+        const requested = value === 'native' ? binaryTarget : (value as BinaryTarget)
+        assertTargetServedByThisMachine(requested, binaryTarget)
+        enginePaths[requested] = await resolveBinary(engineTypeToBinaryType(engine))
       }
-      return acc
-    }, Object.create(null))
-
-    if (Object.values(binariesConfig).length > 0) {
-      // Convert BinaryTargetsEnvValue[] to BinaryTarget[]
-      const binaryTargets: BinaryTarget[] = neededVersion.binaryTargets.map(
-        (binaryTarget: BinaryTargetsEnvValue) => binaryTarget.value as BinaryTarget,
-      )
-
-      const downloadParams: DownloadOptions = {
-        binaries: binariesConfig,
-        binaryTargets: binaryTargets,
-        showProgress: typeof printDownloadProgress === 'boolean' ? printDownloadProgress : true,
-        version: currentVersion && currentVersion !== 'latest' ? currentVersion : enginesVersion,
-        skipDownload,
-      }
-
-      const binaryPathsWithEngineType = await download(downloadParams)
-      const binaryPaths: BinaryPaths = mapKeys(binaryPathsWithEngineType, binaryTypeToEngineType)
-      binaryPathsByVersion[currentVersion] = binaryPaths
+      binaryPathsByVersion[currentVersion][engine] = enginePaths as Record<BinaryTarget, string>
     }
 
     if (binaryPathsOverride) {

@@ -1,6 +1,7 @@
 import type { SchemaEngine as SchemaEngineWasm } from '@prisma/schema-engine-wasm'
 import prismaSchemaWasm from '@prisma-lossless/prisma-schema-wasm'
 
+import { type ForkIdentity, parseForkIdentity } from './forkIdentity'
 import { WasmPanicRegistry } from './WasmPanicRegistry'
 
 type GlobalWithPanicRegistry = typeof globalThis & {
@@ -25,3 +26,12 @@ export { prismaSchemaWasm, SchemaEngineWasm }
 // e.g. 4.3.0-18.a39215673171b87177b86233206a5d65f2558857
 export const prismaSchemaWasmVersion: string = dependencies['@prisma-lossless/prisma-schema-wasm']
 export const schemaEngineWasmVersion: string = dependencies['@prisma/schema-engine-wasm']
+
+/** Prisma Lossless fork identity of the bundled prisma-schema-wasm. */
+export function getPrismaSchemaWasmForkIdentity(): ForkIdentity {
+  return parseForkIdentity(
+    prismaSchemaWasm.forkIdentity(),
+    'prisma-schema-wasm',
+    `@prisma-lossless/prisma-schema-wasm ${prismaSchemaWasmVersion}`,
+  )
+}

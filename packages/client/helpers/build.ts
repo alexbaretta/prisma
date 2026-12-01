@@ -6,6 +6,7 @@ import { build } from '../../../helpers/compile/build'
 import { fillPlugin, smallBuffer, smallDecimal } from '../../../helpers/compile/plugins/fill-plugin/fillPlugin'
 import { nodeProtocolPlugin } from '../../../helpers/compile/plugins/nodeProtocolPlugin'
 import { noSideEffectsPlugin } from '../../../helpers/compile/plugins/noSideEffectsPlugin'
+import { assertForkWasmModule } from '../../internals/src/forkIdentity'
 
 const wasmQueryCompilerDir = path.dirname(require.resolve('@prisma-lossless/query-compiler-wasm/package.json'))
 const fillPluginDir = path.join('..', '..', 'helpers', 'compile', 'plugins', 'fill-plugin')
@@ -230,6 +231,17 @@ function* allWasmBindgenRuntimeConfigs(): Generator<BuildOptions> {
         yield wasmBindgenRuntimeConfig(provider, format, buildType)
       }
     }
+  }
+}
+
+// Prisma Lossless fork: refuse to bundle a stock query compiler.
+for (const provider of DRIVER_ADAPTER_SUPPORTED_PROVIDERS) {
+  for (const buildType of QUERY_COMPILER_BUILD_TYPES) {
+    const wasmFile = path.join(provider, `query_compiler_${buildType}_bg.wasm`)
+    assertForkWasmModule(
+      fs.readFileSync(path.join(wasmQueryCompilerDir, wasmFile)),
+      `@prisma-lossless/query-compiler-wasm ${wasmFile}`,
+    )
   }
 }
 

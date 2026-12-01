@@ -63,6 +63,18 @@ export { arg, format, isError } from './cli/utils'
 export { credentialsToUri, protocolToConnectorType, uriToCredentials } from './convertCredentials'
 export * from './engine-commands'
 export { relativizePathInPSLError } from './engine-commands/relativizePathInPSLError'
+export {
+  assertForkCapability,
+  assertForkWasmModule,
+  FORK_IDENTITY_WASM_EXPORT,
+  type ForkEngineCapability,
+  ForkEngineCapabilityError,
+  ForkEngineIdentityError,
+  type ForkEngineName,
+  type ForkIdentity,
+  LOSSLESS_FORK_NAME,
+  parseForkIdentity,
+} from './forkIdentity'
 export { Generator } from './Generator'
 export {
   type GeneratorRegistry,
