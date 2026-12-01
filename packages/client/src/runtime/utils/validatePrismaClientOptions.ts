@@ -133,6 +133,15 @@ const validators: {
       )
     }
 
+    // Prisma Lossless fork: access mode and deferrability are per transaction only.
+    for (const key of ['accessMode', 'deferrable']) {
+      if (options[key] !== undefined) {
+        throw new PrismaClientConstructorValidationError(
+          `"${key}" is not supported in "transactionOptions" provided to PrismaClient constructor. Pass it to $transaction instead.`,
+        )
+      }
+    }
+
     const timeout = options.timeout
     if (timeout != null && timeout <= 0) {
       throw new PrismaClientConstructorValidationError(

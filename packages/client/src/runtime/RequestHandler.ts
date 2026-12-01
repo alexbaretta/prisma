@@ -335,6 +335,8 @@ function getTransactionOptions<PayloadType>(
       kind: 'batch',
       options: {
         isolationLevel: transaction.isolationLevel,
+        accessMode: transaction.accessMode,
+        deferrable: transaction.deferrable,
         maxWait: transaction.maxWait,
         timeout: transaction.timeout,
       },

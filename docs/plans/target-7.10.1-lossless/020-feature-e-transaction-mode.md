@@ -177,7 +177,7 @@ Post-implementation review and evidence (E-1), 2026-12-01:
   `client-engine-runtime` 247/247; `query-plan-executor` 115/115;
   client 697 passed / 1 skipped; eslint 0 errors.
 
-### [ ] Tasklet E-2: Client options, validation and typings
+### [DONE] Tasklet E-2: Client options, validation and typings
 
 ```
 Add accessMode and deferrable to $transaction (interactive and batch)
@@ -188,6 +188,64 @@ Accelerate path; generator typings and Prisma.TransactionAccessMode.
 Unit tests for validation (success and every rejected combination)
 and type tests.
 ```
+
+Pre-implementation review (E-2), 2026-12-01:
+
+- Code facts: user options flow `getPrismaClient` (`_transactionWith
+Callback`, batch `_transactionWithArray`) -> `Tx.Options` (client
+  core types, user spellings such as `Serializable`) -> `ClientEngine.
+transaction('start')` and its batch path, which convert the isolation
+  level to adapter spelling -> executor -> `client-engine-runtime`
+  `TransactionManager` (`#validateOptions`, then the adapter);
+  `RemoteExecutor` (Accelerate) forwards options to a remote service.
+  Generated typings come from `client-generator-ts` and `-js`
+  (`PrismaClient.ts` batch and interactive option types, gated on the
+  DMMF enum `TransactionIsolationLevel`) and from the runtime's
+  `Extensions.ts`.
+- Contract: `$transaction(fn | [...], { accessMode?: 'ReadWrite' |
+'ReadOnly', deferrable?: boolean, ... })` reaches the adapter as
+  `READ WRITE`/`READ ONLY` and `deferrable`; `deferrable: true` is
+  accepted only with an explicit `Serializable` + `ReadOnly` and is
+  otherwise rejected with a clear `TransactionManagerError` before any
+  connection is acquired; no constructor default (UE2); the Accelerate
+  path rejects both options; `Prisma.TransactionAccessMode` exists in
+  the generated namespace where `TransactionIsolationLevel` does.
+- Layer: validation in the transaction manager (owns option
+  validation, runs before `#startTransactionImpl`); spelling conversion
+  in `ClientEngine` next to the isolation-level conversion; typings in
+  both generators (the constant rendered by the existing `Enum` renderer
+  from a fixed definition, since the DMMF has no such enum).
+- Rejected: validating in the client facade only (the
+  `query-plan-executor` path and future callers would bypass it);
+  defaulting `accessMode` to `ReadWrite` when unset (adapter-pg would
+  then always send `READ WRITE`, changing E5's plain `BEGIN`).
+- Validation: transaction-manager unit tests (accepted combinations
+  reach the adapter with the right options; every rejected combination
+  throws before `startTransaction` is called); ClientEngine conversion
+  test; RemoteExecutor rejection test; generator snapshot updates;
+  type tests for the new options; `pnpm build`.
+
+Post-implementation review and evidence (E-2), 2026-12-01:
+
+- Done as reviewed, plus three gaps closed so nothing is silently
+  ignored: a compacted batch (one query, normally no transaction) gets
+  its own transaction when `accessMode` or `deferrable` is set; a nested
+  interactive transaction (which reuses the outer one) refuses both; the
+  constructor's `transactionOptions` refuses both (UE2: per call only).
+  `ClientEngine` passes only timing and isolation as client-wide
+  defaults. `Prisma.TransactionAccessMode` comes from both generators'
+  `DMMFHelper.schema` (`withTransactionAccessMode` adds the enum where
+  `TransactionIsolationLevel` exists), so every place that renders the
+  Prisma-namespace enums emits it.
+- Evidence: `pnpm build` 44/44; `client-engine-runtime` 259/259
+  (transaction manager: 7 accepted modes reach the adapter as given, 5
+  invalid `deferrable` combinations rejected before the adapter is
+  called); client 703 passed / 1 skipped (new: `RemoteExecutor` rejects
+  without a request, constructor rejects `accessMode`/`deferrable`);
+  `client-generator-ts` 50/50; `client-generator-js` 21/21;
+  `query-plan-executor` 115/115; eslint 0 errors. The first rerun showed
+  26 client and 5 js-generator failures caused only by a test-file type
+  error that broke the client build; fixed, then all green.
 
 ### [ ] Tasklet E-3: Functional tests E1-E5
 

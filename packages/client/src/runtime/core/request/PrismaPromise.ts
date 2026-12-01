@@ -1,4 +1,4 @@
-import type { IsolationLevel } from '../engines'
+import type { AccessMode, IsolationLevel } from '../engines'
 
 export type PrismaOperationSpec<TArgs, TAction = string> = {
   args: TArgs
@@ -10,6 +10,8 @@ export type PrismaPromiseBatchTransaction = {
   kind: 'batch'
   id: number
   isolationLevel?: IsolationLevel
+  accessMode?: AccessMode
+  deferrable?: boolean
   maxWait?: number
   timeout?: number
   index: number

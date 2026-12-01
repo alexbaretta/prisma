@@ -312,3 +312,27 @@ describe('queryPlanCacheMaxSize option', () => {
     `)
   })
 })
+
+describe('transactionOptions (Prisma Lossless fork)', () => {
+  const adapter = {} as any
+
+  test.each(['accessMode', 'deferrable'])('rejects %s, which is per transaction only', (key) => {
+    expect(() =>
+      validatePrismaClientOptions(
+        { adapter, transactionOptions: { [key]: key === 'deferrable' ? true : 'ReadOnly' } } as PrismaClientOptions,
+        config,
+      ),
+    ).toThrow(
+      `"${key}" is not supported in "transactionOptions" provided to PrismaClient constructor. Pass it to $transaction instead.`,
+    )
+  })
+
+  test('still accepts maxWait, timeout and isolationLevel', () => {
+    expect(() =>
+      validatePrismaClientOptions(
+        { adapter, transactionOptions: { maxWait: 100, timeout: 200, isolationLevel: 'Serializable' } },
+        config,
+      ),
+    ).not.toThrow()
+  })
+})

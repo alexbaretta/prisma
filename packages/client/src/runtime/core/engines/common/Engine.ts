@@ -12,6 +12,8 @@ import type * as Transaction from './types/Transaction'
 
 export type BatchTransactionOptions = {
   isolationLevel?: Transaction.IsolationLevel
+  accessMode?: Transaction.AccessMode
+  deferrable?: boolean
   maxWait?: number
   timeout?: number
 }

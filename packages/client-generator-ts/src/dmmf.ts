@@ -16,6 +16,8 @@ export class DMMFHelper implements DMMF.Document {
   private _outputTypeMap?: NamespacedTypeMap<DMMF.OutputType>
   private _rootFieldMap?: Dictionary<DMMF.SchemaField>
 
+  private _schema?: DMMF.Schema
+
   constructor(public document: DMMF.Document) {}
 
   private get compositeNames(): Set<string> {
@@ -51,7 +53,7 @@ export class DMMFHelper implements DMMF.Document {
   }
 
   get schema(): DMMF.Schema {
-    return this.document.schema
+    return (this._schema ??= withTransactionAccessMode(this.document.schema))
   }
 
   get inputObjectTypes(): DMMF.Schema['inputObjectTypes'] {
@@ -147,4 +149,25 @@ function fullyQualifiedName(typeName: string, namespace?: string) {
     return `${namespace}.${typeName}` as FullyQualifiedName
   }
   return typeName as FullyQualifiedName
+}
+
+/** Prisma Lossless fork: transaction access modes, offered wherever transaction isolation levels are. */
+export const TRANSACTION_ACCESS_MODE_ENUM: DMMF.SchemaEnum = {
+  name: 'TransactionAccessMode',
+  values: ['ReadWrite', 'ReadOnly'],
+}
+
+/**
+ * Prisma Lossless fork: adds `Prisma.TransactionAccessMode` next to the engine's
+ * `Prisma.TransactionIsolationLevel` (the DMMF has no such enum).
+ */
+export function withTransactionAccessMode(schema: DMMF.Schema): DMMF.Schema {
+  const prismaEnums = schema.enumTypes.prisma
+  if (
+    !prismaEnums?.some((schemaEnum) => schemaEnum.name === 'TransactionIsolationLevel') ||
+    prismaEnums.some((schemaEnum) => schemaEnum.name === TRANSACTION_ACCESS_MODE_ENUM.name)
+  ) {
+    return schema
+  }
+  return { ...schema, enumTypes: { ...schema.enumTypes, prisma: [...prismaEnums, TRANSACTION_ACCESS_MODE_ENUM] } }
 }

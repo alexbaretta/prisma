@@ -20,6 +20,7 @@ import { Debug } from '@prisma-lossless/debug'
 import type {
   IsolationLevel as SqlIsolationLevel,
   SqlDriverAdapterFactory,
+  TransactionAccessMode as SqlTransactionAccessMode,
 } from '@prisma-lossless/driver-adapter-utils'
 import type { ActiveConnectorType } from '@prisma-lossless/generator'
 import type { TracingHelper } from '@prisma-lossless/instrumentation-contract'
@@ -29,7 +30,13 @@ import { ParamGraph } from '@prisma-lossless/param-graph'
 
 import { version as clientVersion } from '../../../../../package.json'
 import { deserializeRawParameters } from '../../../utils/deserializeRawParameters'
-import type { BatchQueryEngineResult, EngineConfig, RequestBatchOptions, RequestOptions } from '../common/Engine'
+import type {
+  BatchQueryEngineResult,
+  BatchTransactionOptions,
+  EngineConfig,
+  RequestBatchOptions,
+  RequestOptions,
+} from '../common/Engine'
 import { Engine } from '../common/Engine'
 import { LogEmitter, QueryEvent as ClientQueryEvent } from '../common/types/Events'
 import { RustRequestError, SyncRustError } from '../common/types/QueryEngine'
@@ -246,8 +253,11 @@ export class ClientEngine implements Engine {
       return await LocalExecutor.connect({
         driverAdapterFactory: this.#executorKind.driverAdapterFactory,
         tracingHelper: this.tracingHelper,
+        // Client-wide defaults: timing and isolation only (access mode and
+        // deferrability are per call, Prisma Lossless fork decision UE2).
         transactionOptions: {
-          ...this.config.transactionOptions,
+          maxWait: this.config.transactionOptions.maxWait,
+          timeout: this.config.transactionOptions.timeout,
           isolationLevel: this.#convertIsolationLevel(this.config.transactionOptions.isolationLevel),
         },
         onQuery: this.#emitQueryEvent,
@@ -451,6 +461,7 @@ export class ClientEngine implements Engine {
         result = await executor.startTransaction({
           ...options,
           isolationLevel: this.#convertIsolationLevel(options.isolationLevel),
+          accessMode: this.#convertAccessMode(options.accessMode),
         })
       } else if (action === 'commit') {
         const txInfo: Tx.InteractiveTransactionInfo<undefined> = arg
@@ -593,13 +604,7 @@ export class ClientEngine implements Engine {
       switch (batchResponse.type) {
         case 'multi': {
           if (transaction?.kind !== 'itx') {
-            const batchOptions = transaction?.options
-            const txOptions = {
-              maxWait: batchOptions?.maxWait ?? this.config.transactionOptions.maxWait,
-              timeout: batchOptions?.timeout ?? this.config.transactionOptions.timeout,
-              isolationLevel: batchOptions?.isolationLevel ?? this.config.transactionOptions.isolationLevel,
-            }
-            txInfo = await this.transaction('start', {}, txOptions)
+            txInfo = await this.transaction('start', {}, this.#batchTransactionStartOptions(transaction?.options))
           }
 
           const results: BatchQueryEngineResult<unknown>[] = []
@@ -662,21 +667,38 @@ export class ClientEngine implements Engine {
             )
           }
 
-          const rows = await executor.execute({
-            plan: batchResponse.plan as QueryPlanNode,
-            placeholderValues,
-            model: firstModelName,
-            operation: firstAction,
-            batchIndex: undefined,
-            transaction: txInfo,
-            customFetch: customDataProxyFetch?.(globalThis.fetch) as typeof globalThis.fetch | undefined,
-            queryInfo: {
-              type: 'compacted',
-              action: firstAction,
-              modelName: firstModelName,
-              queries: queryInfoQueries,
-            },
-          })
+          // Prisma Lossless fork: a compacted batch is one query and normally runs without a
+          // transaction; a batch that asks for an access mode or deferrability gets one, so the
+          // mode is honored instead of ignored.
+          const batchOptions = transaction?.kind === 'batch' ? transaction.options : undefined
+          const ownTransaction =
+            txInfo === undefined && (batchOptions?.accessMode !== undefined || batchOptions?.deferrable !== undefined)
+          if (ownTransaction) {
+            txInfo = await this.transaction('start', {}, this.#batchTransactionStartOptions(batchOptions))
+          }
+
+          let rows: unknown
+          try {
+            rows = await executor.execute({
+              plan: batchResponse.plan as QueryPlanNode,
+              placeholderValues,
+              model: firstModelName,
+              operation: firstAction,
+              batchIndex: undefined,
+              transaction: txInfo,
+              customFetch: customDataProxyFetch?.(globalThis.fetch) as typeof globalThis.fetch | undefined,
+              queryInfo: {
+                type: 'compacted',
+                action: firstAction,
+                modelName: firstModelName,
+                queries: queryInfoQueries,
+              },
+            })
+          } catch (error) {
+            if (ownTransaction && txInfo !== undefined) await this.transaction('rollback', {}, txInfo)
+            throw error
+          }
+          if (ownTransaction && txInfo !== undefined) await this.transaction('commit', {}, txInfo)
 
           const results = convertCompactedRows(rows as {}[], batchResponse, placeholderValues)
           return results.map((result) => ({ data: { [firstAction]: result } }) as BatchQueryEngineResult<T>)
@@ -725,6 +747,35 @@ export class ClientEngine implements Engine {
       )
     } catch (err) {
       throw this.#transformCompileError(err)
+    }
+  }
+
+  /** Options to start the transaction of a batch, with the client's defaults for timing and isolation. */
+  #batchTransactionStartOptions(batchOptions: BatchTransactionOptions | undefined): Tx.Options {
+    return {
+      maxWait: batchOptions?.maxWait ?? this.config.transactionOptions.maxWait,
+      timeout: batchOptions?.timeout ?? this.config.transactionOptions.timeout,
+      isolationLevel: batchOptions?.isolationLevel ?? this.config.transactionOptions.isolationLevel,
+      // Prisma Lossless fork: per call only, no client-wide default.
+      accessMode: batchOptions?.accessMode,
+      deferrable: batchOptions?.deferrable,
+    }
+  }
+
+  /** Prisma Lossless fork: the client's access mode in SQL spelling. */
+  #convertAccessMode(accessMode: Tx.AccessMode | undefined): SqlTransactionAccessMode | undefined {
+    switch (accessMode) {
+      case undefined:
+        return undefined
+      case 'ReadWrite':
+        return 'READ WRITE'
+      case 'ReadOnly':
+        return 'READ ONLY'
+      default:
+        throw new PrismaClientKnownRequestError(
+          `Invalid transaction access mode \`${accessMode satisfies never}\`: expected ReadWrite or ReadOnly`,
+          { code: 'P2023', clientVersion: this.config.clientVersion },
+        )
     }
   }
 

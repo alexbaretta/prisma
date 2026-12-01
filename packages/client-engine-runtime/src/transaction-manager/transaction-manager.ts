@@ -11,6 +11,7 @@ import { once } from '../web-platform'
 import { Options, TransactionInfo } from './transaction'
 import {
   InvalidTransactionIsolationLevelError,
+  InvalidTransactionModeError,
   TransactionClosedError,
   TransactionExecutionTimeoutError,
   TransactionInternalConsistencyError,
@@ -213,7 +214,11 @@ export class TransactionManager {
       // Keep a reference to the startTransaction promise so we can clean up
       // if the timeout fires before it completes.
       const startTransactionPromise = this.driverAdapter
-        .startTransaction({ isolationLevel: options.isolationLevel })
+        .startTransaction({
+          isolationLevel: options.isolationLevel,
+          accessMode: options.accessMode,
+          deferrable: options.deferrable,
+        })
         .catch(rethrowAsUserFacing)
 
       transaction.transaction = await Promise.race([
@@ -591,6 +596,16 @@ export class TransactionManager {
 
     // Snapshot level only supported for MS SQL Server, which is not supported via driver adapters so far.
     if (options.isolationLevel === 'SNAPSHOT') throw new InvalidTransactionIsolationLevelError(options.isolationLevel)
+
+    // Prisma Lossless fork: PostgreSQL honors DEFERRABLE only for SERIALIZABLE READ ONLY
+    // transactions, so any other combination is refused before a connection is acquired.
+    if (options.deferrable && !(options.isolationLevel === 'SERIALIZABLE' && options.accessMode === 'READ ONLY')) {
+      throw new InvalidTransactionModeError(
+        'deferrable requires isolation level SERIALIZABLE and access mode READ ONLY, got isolation level ' +
+          `${options.isolationLevel ?? '(database default)'} and access mode ${options.accessMode ?? 'READ WRITE'}`,
+        { isolationLevel: options.isolationLevel, accessMode: options.accessMode, deferrable: options.deferrable },
+      )
+    }
 
     return {
       ...options,

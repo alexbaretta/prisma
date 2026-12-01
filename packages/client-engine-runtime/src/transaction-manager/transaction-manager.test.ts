@@ -1,6 +1,12 @@
 import timers from 'node:timers/promises'
 
-import type { SqlDriverAdapter, SqlQuery, SqlResultSet, Transaction } from '@prisma-lossless/driver-adapter-utils'
+import type {
+  SqlDriverAdapter,
+  SqlQuery,
+  SqlResultSet,
+  Transaction,
+  TransactionStartOptions,
+} from '@prisma-lossless/driver-adapter-utils'
 import { expect, test, vi } from 'vitest'
 
 import { noopTracingHelper } from '../tracing'
@@ -38,6 +44,8 @@ class MockDriverAdapter implements SqlDriverAdapter {
   executeRawMock = vi.fn().mockResolvedValue(1)
   commitMock = vi.fn().mockResolvedValue(undefined)
   rollbackMock = vi.fn().mockResolvedValue(undefined)
+  /** Options of every `startTransaction` call, in order. */
+  startOptions: (TransactionStartOptions | undefined)[] = []
 
   constructor(
     options: {
@@ -94,7 +102,8 @@ class MockDriverAdapter implements SqlDriverAdapter {
     throw new Error('Method not implemented.')
   }
 
-  startTransaction(): Promise<Transaction> {
+  startTransaction(options?: TransactionStartOptions): Promise<Transaction> {
+    this.startOptions.push(options)
     const executeRawMock = this.executeRawMock
     const commitMock = this.commitMock
     const rollbackMock = this.rollbackMock
@@ -1031,4 +1040,63 @@ test('startTransaction works when setTimeout returns a timer without unref (work
   await transactionManager.commitTransaction(id)
 
   setTimeoutSpy.mockRestore()
+})
+
+// Prisma Lossless fork (feature E): access mode and deferrability.
+
+test.each<Partial<Options>>([
+  {},
+  { isolationLevel: 'SERIALIZABLE', accessMode: 'READ WRITE' },
+  { isolationLevel: 'SERIALIZABLE', accessMode: 'READ ONLY' },
+  { isolationLevel: 'READ COMMITTED', accessMode: 'READ WRITE' },
+  { isolationLevel: 'REPEATABLE READ', accessMode: 'READ ONLY' },
+  { isolationLevel: 'SERIALIZABLE', accessMode: 'READ ONLY', deferrable: true },
+  { accessMode: 'READ ONLY', deferrable: false },
+])('passes the transaction mode %j to the adapter', async (mode) => {
+  const driverAdapter = new MockDriverAdapter()
+  const transactionManager = new TransactionManager({
+    driverAdapter,
+    transactionOptions: TRANSACTION_OPTIONS,
+    tracingHelper: noopTracingHelper,
+  })
+
+  const id = await startTransaction(transactionManager, mode)
+  await transactionManager.commitTransaction(id)
+
+  expect(driverAdapter.startOptions).toEqual([
+    { isolationLevel: mode.isolationLevel, accessMode: mode.accessMode, deferrable: mode.deferrable },
+  ])
+})
+
+test.each<[Partial<Options>, string]>([
+  [{ deferrable: true }, 'got isolation level (database default) and access mode READ WRITE'],
+  [{ isolationLevel: 'SERIALIZABLE', deferrable: true }, 'got isolation level SERIALIZABLE and access mode READ WRITE'],
+  [
+    { isolationLevel: 'SERIALIZABLE', accessMode: 'READ WRITE', deferrable: true },
+    'got isolation level SERIALIZABLE and access mode READ WRITE',
+  ],
+  [
+    { isolationLevel: 'READ COMMITTED', accessMode: 'READ ONLY', deferrable: true },
+    'got isolation level READ COMMITTED and access mode READ ONLY',
+  ],
+  [{ accessMode: 'READ ONLY', deferrable: true }, 'got isolation level (database default) and access mode READ ONLY'],
+])('rejects deferrable with %j before the adapter is called', async (mode, detail) => {
+  const driverAdapter = new MockDriverAdapter()
+  const transactionManager = new TransactionManager({
+    driverAdapter,
+    transactionOptions: TRANSACTION_OPTIONS,
+    tracingHelper: noopTracingHelper,
+  })
+
+  await expect(
+    transactionManager.startTransaction({
+      timeout: TRANSACTION_EXECUTION_TIMEOUT,
+      maxWait: START_TRANSACTION_TIME * 2,
+      ...mode,
+    }),
+  ).rejects.toThrow(
+    'Transaction API error: Invalid transaction mode: deferrable requires isolation level SERIALIZABLE and ' +
+      `access mode READ ONLY, ${detail}`,
+  )
+  expect(driverAdapter.startOptions).toEqual([])
 })

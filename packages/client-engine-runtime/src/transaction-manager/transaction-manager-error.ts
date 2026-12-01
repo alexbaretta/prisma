@@ -57,3 +57,10 @@ export class InvalidTransactionIsolationLevelError extends TransactionManagerErr
     super(`Invalid isolation level: ${isolationLevel}`, { isolationLevel })
   }
 }
+
+/** Prisma Lossless fork: a transaction mode that cannot be requested. */
+export class InvalidTransactionModeError extends TransactionManagerError {
+  constructor(message: string, meta: Record<string, unknown>) {
+    super(`Invalid transaction mode: ${message}`, meta)
+  }
+}

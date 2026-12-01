@@ -2,6 +2,9 @@ import { type IsolationLevel } from '@prisma-lossless/json-protocol'
 
 export { type IsolationLevel }
 
+/** Prisma Lossless fork: transaction access mode; `ReadWrite` when unset. */
+export type AccessMode = 'ReadWrite' | 'ReadOnly'
+
 export type Options = {
   /** Timeout for starting the transaction */
   maxWait?: number
@@ -11,6 +14,12 @@ export type Options = {
 
   /** Transaction isolation level */
   isolationLevel?: IsolationLevel
+
+  /** Prisma Lossless fork: access mode (`ReadWrite` when unset) */
+  accessMode?: AccessMode
+
+  /** Prisma Lossless fork: deferrable; only with `Serializable` and `ReadOnly` */
+  deferrable?: boolean
 
   /**
    * Used for nested interactive transactions. When provided, the engine may

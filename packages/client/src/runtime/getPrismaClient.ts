@@ -793,6 +793,9 @@ Or read our docs at https://www.prisma.io/docs/concepts/components/prisma-client
           id,
           index,
           isolationLevel,
+          // Prisma Lossless fork: per call only, no client-wide default.
+          accessMode: options?.accessMode,
+          deferrable: options?.deferrable,
           maxWait: options?.maxWait ?? this._engineConfig.transactionOptions.maxWait,
           timeout: options?.timeout ?? this._engineConfig.transactionOptions.timeout,
           lock,
@@ -835,10 +838,19 @@ Or read our docs at https://www.prisma.io/docs/concepts/components/prisma-client
 
       const headers = { traceparent: this._tracingHelper.getTraceParent() }
 
+      if (isNested && (options.accessMode !== undefined || options.deferrable !== undefined)) {
+        // A nested transaction reuses the outer one, whose mode is already set.
+        if (scopeStack.at(-1) === scopeId) scopeStack.pop()
+        throw new Error('accessMode and deferrable can only be set on the outermost transaction')
+      }
+
       const optionsWithDefaults: Options = {
         maxWait: options?.maxWait ?? this._engineConfig.transactionOptions.maxWait,
         timeout: options?.timeout ?? this._engineConfig.transactionOptions.timeout,
         isolationLevel: options?.isolationLevel ?? this._engineConfig.transactionOptions.isolationLevel,
+        // Prisma Lossless fork: per call only, no client-wide default.
+        accessMode: options?.accessMode,
+        deferrable: options?.deferrable,
         // Re-use the underlying transaction in the engine by reusing the same transaction id.
         newTxId: isNested ? itxContext.txId : undefined,
       }

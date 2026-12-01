@@ -100,6 +100,13 @@ export class RemoteExecutor implements Executor {
   }
 
   async startTransaction(options: TransactionOptions): Promise<InteractiveTransactionInfo> {
+    // Prisma Lossless fork: the remote service is stock Prisma, which would ignore these.
+    if (options.accessMode !== undefined || options.deferrable !== undefined) {
+      throw new PrismaClientKnownRequestError(
+        'accessMode and deferrable are not supported with Accelerate (accelerateUrl); use a driver adapter',
+        { code: 'P2028', clientVersion: this.#clientVersion },
+      )
+    }
     const txInfo = (await this.#request({
       path: '/transaction/start',
       method: 'POST',

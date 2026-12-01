@@ -298,11 +298,23 @@ export type DynamicClientExtensionThisBuiltin<
   $extends: ExtendsHook<'extends', TypeMapCb, ExtArgs, Call<TypeMapCb, { extArgs: ExtArgs }>>
   $transaction<P extends PrismaPromise<any>[]>(
     arg: [...P],
-    options?: { maxWait?: number; timeout?: number; isolationLevel?: TypeMap['meta']['txIsolationLevel'] },
+    options?: {
+      maxWait?: number
+      timeout?: number
+      isolationLevel?: TypeMap['meta']['txIsolationLevel']
+      accessMode?: 'ReadWrite' | 'ReadOnly'
+      deferrable?: boolean
+    },
   ): Promise<UnwrapTuple<P>>
   $transaction<R>(
     fn: (client: Omit<DynamicClientExtensionThis<TypeMap, TypeMapCb, ExtArgs>, ITXClientDenyList>) => Promise<R>,
-    options?: { maxWait?: number; timeout?: number; isolationLevel?: TypeMap['meta']['txIsolationLevel'] },
+    options?: {
+      maxWait?: number
+      timeout?: number
+      isolationLevel?: TypeMap['meta']['txIsolationLevel']
+      accessMode?: 'ReadWrite' | 'ReadOnly'
+      deferrable?: boolean
+    },
   ): Promise<R>
   $disconnect(): Promise<void>
   $connect(): Promise<void>

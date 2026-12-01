@@ -10,5 +10,5 @@ export {
 } from './common/Engine'
 export * from './common/types/EngineValidationError'
 export type { LogEmitter } from './common/types/Events'
-export type { IsolationLevel, Options, TransactionHeaders } from './common/types/Transaction'
+export type { AccessMode, IsolationLevel, Options, TransactionHeaders } from './common/types/Transaction'
 export type * from '@prisma-lossless/json-protocol'

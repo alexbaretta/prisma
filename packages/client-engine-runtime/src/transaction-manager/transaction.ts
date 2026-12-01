@@ -1,4 +1,4 @@
-import type { IsolationLevel } from '@prisma-lossless/driver-adapter-utils'
+import type { IsolationLevel, TransactionAccessMode } from '@prisma-lossless/driver-adapter-utils'
 
 export type Options = {
   /// Timeout for starting the transaction [ms]
@@ -9,6 +9,12 @@ export type Options = {
 
   /// Transaction isolation level
   isolationLevel?: IsolationLevel
+
+  /// Access mode; `READ WRITE` when unset (Prisma Lossless fork)
+  accessMode?: TransactionAccessMode
+
+  /// Deferrable; allowed only with `SERIALIZABLE` and `READ ONLY` (Prisma Lossless fork)
+  deferrable?: boolean
   newTxId?: string
 }
 

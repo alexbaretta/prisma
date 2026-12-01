@@ -52,6 +52,9 @@ function batchingTransactionDefinition(context: GenerateContext) {
 
   if (context.dmmf.hasEnumInNamespace('TransactionIsolationLevel', 'prisma')) {
     options.add(ts.property('isolationLevel', ts.namedType('Prisma.TransactionIsolationLevel')).optional())
+    // Prisma Lossless fork: access mode and deferrability (feature E).
+    options.add(ts.property('accessMode', ts.namedType('Prisma.TransactionAccessMode')).optional())
+    options.add(ts.property('deferrable', ts.booleanType).optional())
   }
 
   method.addParameter(ts.parameter('options', options).optional())
@@ -69,6 +72,9 @@ function interactiveTransactionDefinition(context: GenerateContext) {
   if (context.dmmf.hasEnumInNamespace('TransactionIsolationLevel', 'prisma')) {
     const isolationLevel = ts.property('isolationLevel', ts.namedType('Prisma.TransactionIsolationLevel')).optional()
     options.add(isolationLevel)
+    // Prisma Lossless fork: access mode and deferrability (feature E).
+    options.add(ts.property('accessMode', ts.namedType('Prisma.TransactionAccessMode')).optional())
+    options.add(ts.property('deferrable', ts.booleanType).optional())
   }
 
   const returnType = tsx.promise(ts.namedType('R'))
