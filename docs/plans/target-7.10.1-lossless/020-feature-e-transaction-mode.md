@@ -372,5 +372,32 @@ Post-implementation review and evidence (E-3), 2026-12-01:
   `BEGIN` for no options; no `SET TRANSACTION`; and no `BEGIN` for any
   rejected E4 attempt.
 
+## 5. Repo-root `pnpm test` (plan completion gate), 2026-12-01
+
+First run, tree `6d0c5b4a77`: no failure from feature E, but
+fetch-engine failed 7 download tests (the fork engine commit is not
+hosted on `binaries.prisma.sh`; a consequence of T0d). Resolved by
+plan 010 tasklet T0e (`cfc058226f`), which removed the unused download
+path.
+
+Rerun, tree `cfc058226f`. `pnpm test` stops at the first failing
+package, so after it stopped at `adapter-better-sqlite3` each
+remaining package's `test` script ran individually in the same order
+and environment (as in plan 000, Tasklet 5).
+
+- Pass: every package before `adapter-better-sqlite3`, fetch-engine
+  14/14 included; all adapters after it; engines, config,
+  generator-helper, sqlcommenter-\*, client-engine-runtime 259,
+  query-plan-executor 115, client-common, ts-builders,
+  client-generator-js 21, client-generator-ts 50,
+  client-generator-registry, client 712 passed / 1 skipped,
+  type-benchmark-tests, cli 267.
+- Recorded exceptions, unchanged: `adapter-better-sqlite3` (upstream
+  `table` field); internals 2 mysql `createDatabase` (no MySQL
+  server); migrate 33 (the same 33 tests as the release-2 run);
+  integration-tests 260 (mysql and mariadb files only; postgresql and
+  sqlite pass).
+- Gate: passed with only the recorded exceptions. Plan 020 complete.
+
 Each tasklet follows the plan workflow (pre/post-implementation review
 here, build, tests, commit `[target 7.10.1] <title>`).
