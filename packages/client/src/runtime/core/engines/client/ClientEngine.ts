@@ -41,7 +41,7 @@ import { Engine } from '../common/Engine'
 import { LogEmitter, QueryEvent as ClientQueryEvent } from '../common/types/Events'
 import { RustRequestError, SyncRustError } from '../common/types/QueryEngine'
 import type * as Tx from '../common/types/Transaction'
-import { InteractiveTransactionInfo } from '../common/types/Transaction'
+import { InteractiveTransactionInfo, statesTransactionMode } from '../common/types/Transaction'
 import { getBatchRequestPayload } from '../common/utils/getBatchRequestPayload'
 import { getErrorMessageWithLink as genericGetErrorMessageWithLink } from '../common/utils/getErrorMessageWithLink'
 import type { Executor } from './Executor'
@@ -671,8 +671,7 @@ export class ClientEngine implements Engine {
           // transaction; a batch that asks for an access mode or deferrability gets one, so the
           // mode is honored instead of ignored.
           const batchOptions = transaction?.kind === 'batch' ? transaction.options : undefined
-          const ownTransaction =
-            txInfo === undefined && (batchOptions?.accessMode !== undefined || batchOptions?.deferrable !== undefined)
+          const ownTransaction = txInfo === undefined && statesTransactionMode(batchOptions)
           if (ownTransaction) {
             txInfo = await this.transaction('start', {}, this.#batchTransactionStartOptions(batchOptions))
           }

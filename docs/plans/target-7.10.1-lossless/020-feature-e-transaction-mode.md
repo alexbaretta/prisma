@@ -247,6 +247,71 @@ Post-implementation review and evidence (E-2), 2026-12-01:
   26 client and 5 js-generator failures caused only by a test-file type
   error that broke the client build; fixed, then all green.
 
+### [DONE] Tasklet E-2a: One-query batch honours the transaction mode
+
+```
+Found by E-3: a batch $transaction of one query bypasses
+requestBatch, so accessMode/deferrable are ignored and invalid
+combinations are not rejected. Route such a request through the batch
+loader in RequestHandler; share the "states a mode" predicate with
+ClientEngine's compacted-batch path. RequestHandler unit tests for the
+routed and the unrouted cases. Fixes an E-2 contract; not new scope.
+```
+
+Pre-implementation review (E-2a), 2026-12-01:
+
+- Observed: on the local server, a one-query batch `$transaction`
+  with Serializable, ReadOnly and deferrable ran at `read committed`,
+  read-write, not deferrable; the four invalid `deferrable` combinations resolved
+  instead of failing with P2028. Interactive transactions and E3 pass.
+- Root cause: `DataLoader.dispatchBatches` hands a batch of one request
+  to `singleLoader`, and `RequestHandler`'s `singleLoader` forwards only
+  an interactive transaction, so the query runs with no transaction and
+  the batch options never reach `ClientEngine.requestBatch` (which would
+  open the transaction and the transaction manager would validate it).
+  Upstream drops `isolationLevel` the same way for a one-query batch.
+- Violated contract: E-2's "a batch transaction honours `accessMode` /
+  `deferrable`; invalid combinations are rejected, never ignored".
+- Layer: `RequestHandler`, which maps a `PrismaPromise` transaction to
+  engine options and is where the batch transaction is dropped.
+  `singleLoader` routes a request whose batch transaction states an
+  access mode or deferrability through the same extension-wrapped batch
+  loader as a multi-request batch, so `requestBatch` opens (and
+  validates) the transaction. The predicate "states a mode" is factored
+  into one helper in `Transaction.ts`, used here and by `ClientEngine`'s
+  compacted-batch path, which applies the same rule.
+- Rejected: making the test batch two queries (hides the bug); teaching
+  the generic `DataLoader` about transactions (wrong layer); letting
+  `ClientEngine.request` open a transaction for batch options
+  (duplicates `requestBatch`'s transaction handling); routing every
+  one-query batch, `isolationLevel`-only included, through the batch
+  path (changes upstream behaviour beyond feature E).
+- Validation: a `RequestHandler` unit test (a one-request batch
+  transaction with `accessMode` / `deferrable` reaches `requestBatch`
+  with its options; without them it still uses `request`) that fails
+  before the fix; the functional batch E2/E1/E4 checks pass after it.
+
+Post-implementation review and evidence (E-2a), 2026-12-01:
+
+- Done as reviewed. `RequestHandler` hoists its extension-wrapped
+  batch loader into a `const` (whitespace-only re-indent; `git diff -w`
+  is +17/-3) and `singleLoader` sends a request whose batch transaction
+  `statesTransactionMode` through it, throwing the per-query error the
+  batch reports. `statesTransactionMode` lives in the client's
+  `Transaction.ts`; `ClientEngine`'s compacted path uses it instead of
+  its inline test. A one-query batch with only `isolationLevel` still
+  runs without a transaction, as upstream does (pinned by a test).
+- Review: no new mechanism (the batch loader and `requestBatch` already
+  own batch transactions); no bypass of extensions (the same wrapped
+  loader); nothing moved across a trust boundary; errors surface.
+- Evidence: `RequestHandler.test.ts` 6 failed / 3 passed before the
+  fix (exactly the routed cases), 9/9 after; client jest 712 passed / 1
+  skipped; repo-root `pnpm build` 44/44; eslint 0 errors (warnings are
+  pre-existing `no-unsafe-argument` on untouched lines); functional
+  js_pg: lossless-json, batch-transaction-isolation-level, batching,
+  find-unique-or-throw-batching, interactive-transactions, issues 12862
+  and 18276 pass (67 tests).
+
 ### [ ] Tasklet E-3: Functional tests E1-E5
 
 ```
@@ -260,6 +325,30 @@ transaction_deferrable inside each; E3 a write in ReadOnly fails with
 any statement; E5 no options sends plain BEGIN. Batch $transaction
 covered for at least one mode.
 ```
+
+Pre-implementation review (E-3), 2026-12-01:
+
+- Problem: E1-E5 must prove, on a real PostgreSQL, that one `BEGIN`
+  carries the mode and that the mode is in effect.
+- Contract: as in the E-3 tasklet text; E1's statement check reads the
+  server's own statement log, not client-side events (driver adapters
+  do not emit `BEGIN` as a query event).
+- Layer: a new functional suite `client/tests/functional/
+transaction-mode` (PostgreSQL, adapter-pg). E1 reads the log through
+  SQL (`pg_read_file`) when `TEST_FUNCTIONAL_PG_STATEMENT_LOG` names the
+  server's log file; the throwaway `postgres:18-alpine` container runs
+  with `logging_collector=on`, `log_statement=all` and a fixed log file
+  (UE3). Each transaction runs a unique marker query; the test takes
+  the last `BEGIN` before the marker and asserts it is the expected
+  statement and that no `SET TRANSACTION` follows it. E2-E5 need no log
+  and run in every PostgreSQL functional run.
+- Rejected: asserting on client query events (they do not include the
+  adapter's `BEGIN`); changing the local server's logging configuration
+  (UE3); shelling out to `docker logs` from the test (ties the suite to
+  Docker).
+- Validation: the suite on the local server (E1 log checks skipped,
+  visibly) and in the logging container (all checks), plus the
+  lossless-json suite as a regression check.
 
 Each tasklet follows the plan workflow (pre/post-implementation review
 here, build, tests, commit `[target 7.10.1] <title>`).

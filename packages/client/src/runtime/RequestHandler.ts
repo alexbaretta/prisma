@@ -20,6 +20,7 @@ import {
 } from '.'
 import { AccelerateExtensionFetchDecorator } from './core/engines/common/Engine'
 import { QueryEngineResultData } from './core/engines/common/types/QueryEngine'
+import { statesTransactionMode } from './core/engines/common/types/Transaction'
 import { throwValidationException } from './core/errorRendering/throwValidationException'
 import { createApplyBatchExtensionsFunction } from './core/extensions/applyQueryExtensions'
 import { MergedExtensionsList } from './core/extensions/MergedExtensionsList'
@@ -75,38 +76,51 @@ export class RequestHandler {
     this.logEmitter = logEmitter
     this.client = client
 
+    const batchLoader = createApplyBatchExtensionsFunction(async ({ requests, customDataProxyFetch }) => {
+      const { transaction, otelParentCtx } = requests[0]
+      const queries = requests.map((r) => r.protocolQuery)
+      const traceparent = this.client._tracingHelper.getTraceParent(otelParentCtx)
+
+      // TODO: pass the child information to QE for it to issue links to queries
+      // const links = requests.map((r) => trace.getSpanContext(r.otelChildCtx!))
+
+      const containsWrite = requests.some((r) => isWrite(r.protocolQuery.action))
+
+      const results = await this.client._engine.requestBatch(queries, {
+        traceparent,
+        transaction: getTransactionOptions(transaction),
+        containsWrite,
+        customDataProxyFetch,
+      })
+
+      return results.map((result, i) => {
+        if (result instanceof Error) {
+          return result
+        }
+
+        try {
+          return this.mapQueryEngineResult(requests[i], result)
+        } catch (error) {
+          return error
+        }
+      })
+    })
+
     this.dataloader = new DataLoader({
-      batchLoader: createApplyBatchExtensionsFunction(async ({ requests, customDataProxyFetch }) => {
-        const { transaction, otelParentCtx } = requests[0]
-        const queries = requests.map((r) => r.protocolQuery)
-        const traceparent = this.client._tracingHelper.getTraceParent(otelParentCtx)
-
-        // TODO: pass the child information to QE for it to issue links to queries
-        // const links = requests.map((r) => trace.getSpanContext(r.otelChildCtx!))
-
-        const containsWrite = requests.some((r) => isWrite(r.protocolQuery.action))
-
-        const results = await this.client._engine.requestBatch(queries, {
-          traceparent,
-          transaction: getTransactionOptions(transaction),
-          containsWrite,
-          customDataProxyFetch,
-        })
-
-        return results.map((result, i) => {
-          if (result instanceof Error) {
-            return result
-          }
-
-          try {
-            return this.mapQueryEngineResult(requests[i], result)
-          } catch (error) {
-            return error
-          }
-        })
-      }),
+      batchLoader,
 
       singleLoader: async (request) => {
+        // Prisma Lossless fork: a batch transaction of one query that states an access mode or
+        // deferrability still needs its transaction, which only the batch path opens (and the
+        // transaction manager validates); without one the mode would be silently ignored.
+        if (request.transaction?.kind === 'batch' && statesTransactionMode(request.transaction)) {
+          const [result] = await batchLoader([request])
+          if (result instanceof Error) {
+            throw result
+          }
+          return result
+        }
+
         const interactiveTransaction =
           request.transaction?.kind === 'itx' ? getItxTransactionOptions(request.transaction) : undefined
 

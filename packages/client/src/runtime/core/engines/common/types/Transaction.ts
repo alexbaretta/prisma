@@ -28,6 +28,17 @@ export type Options = {
   newTxId?: string
 }
 
+/** Prisma Lossless fork: the options that only a transaction of their own can honour. */
+export type ModeOptions = Pick<Options, 'accessMode' | 'deferrable'>
+
+/**
+ * Prisma Lossless fork: whether the options state an access mode or deferrability. A batch that
+ * does runs in a transaction even where Prisma would otherwise run its query without one.
+ */
+export function statesTransactionMode(options: ModeOptions | undefined): boolean {
+  return options?.accessMode !== undefined || options?.deferrable !== undefined
+}
+
 export type InteractiveTransactionInfo<Payload = unknown> = {
   /**
    * Transaction ID returned by the query engine.
