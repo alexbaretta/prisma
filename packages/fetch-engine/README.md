@@ -1,6 +1,10 @@
 # @prisma-lossless/fetch-engine
 
-Responsible for downloading and caching the latest Rust binary
+Engine binary types, the engine environment-variable map (`PRISMA_SCHEMA_ENGINE_BINARY`), the
+HTTP(S) proxy agent and the engine cache directory.
+
+Prisma Lossless fork: this package no longer downloads engines. The schema engine ships in the
+`@prisma-lossless/schema-engine-*` npm packages and the wasm engines in their own npm packages.
 
 ⚠️ **Warning**: This package is intended for Prisma's internal use.
 Its release cycle does not follow SemVer, which means we might release breaking changes (change APIs, remove functionality) without any prior warning.

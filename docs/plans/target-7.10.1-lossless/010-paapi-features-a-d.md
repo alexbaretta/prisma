@@ -1099,6 +1099,77 @@ decision the same day: "fork engine or fail"):
   env-var tests with foreign targets now assert the new error;
   `getGenerators` 16/16; `assertTargetServedByThisMachine` 6/6.
 
+### [DONE] Tasklet T0e: Remove the fetch-engine download path
+
+```
+Remove fetch-engine's engine download path, which nothing in the fork
+calls since T0c and whose tests fail since T0d (they fetch the fork
+engine commit from binaries.prisma.sh, which does not host it).
+Delete download.ts, downloadZip.ts, cleanupCache.ts, getHash.ts,
+chmodPlusX.ts, log.ts, scripts/test.ts, __tests__/download.test.ts,
+__tests__/__utils__/getFiles.ts and the four __tests__ fixture-dir
+.gitkeep files. Drop getCacheDir, getDownloadUrl and overwriteFile
+from utils.ts and allEngineEnvVarsSet from env.ts; index.ts exports
+only BinaryType, env, getProxyAgent. Keep getRootCacheDir (cli
+DebugInfo) and its tests. Drop the dependencies only the removed code
+used; refresh pnpm-lock.yaml. CLI.test.ts loses its download mock.
+README describes what remains.
+```
+
+Pre-implementation review (T0e), 2026-12-01:
+
+- Observed: repo-root `pnpm test` (plan 020, section 5): fetch-engine
+  7 failed / 15 passed, all in `download.test.ts`, each a 404 from
+  `binaries.prisma.sh/all_commits/03842a04.../...`.
+- Violated contract: "Fork engine or fail" (T0c/T0d): the fork never
+  downloads engines, so a download path, and tests that download the
+  fork commit from upstream, contradict it. The code is dead: no
+  package imports `download`, `getCacheDir`, `overwriteFile` or
+  `allEngineEnvVarsSet`; the only outside reference is `CLI.test.ts`
+  mocking `download` to assert it is never called.
+- Layer: fetch-engine itself, which owns the download path. What other
+  packages use stays: `BinaryType`, `engineEnvVarMap`,
+  `getBinaryEnvVarPath` (internals), `getProxyAgent` (internals error
+  reporting), `getRootCacheDir` (cli `DebugInfo`, by source path).
+- Rejected: hosting fork binaries on GitHub as a download mirror
+  (reverses U1, "no download mirror", and keeps dead code alive);
+  pinning the tests to a stock upstream commit (tests code the fork
+  never runs); skipping the tests (hides the dead path).
+- Out of scope, reported: `DebugInfo` still prints the engine cache
+  directory; `client`, `client-generator-js` and `-ts` still list
+  fetch-engine as a dependency without importing it; the gitignored
+  binaries earlier test runs downloaded under `src/__tests__/` are
+  left in place (deleting them needs the user's OK).
+- Validation: `pnpm build`; fetch-engine tests (`getProxyAgent`,
+  `utils`) pass; internals and cli tests pass at their baselines;
+  `rg` shows no remaining reference to the removed symbols; repo-root
+  `pnpm test` with fetch-engine green.
+
+Post-implementation review and evidence (T0e), 2026-12-01:
+
+- Done as reviewed; the user approved deleting the 13 tracked files and
+  the 16 gitignored binaries (317 MB) earlier download runs had left
+  in `src/__tests__/all`. `src/__tests__/.gitignore` is kept.
+- Dependencies dropped from what the remaining code no longer imports:
+  `@prisma-lossless/engines-version` and `@prisma-lossless/get-platform`
+  (runtime) and 12 dev dependencies. Kept: `@prisma-lossless/debug`,
+  `find-cache-dir`, `fs-extra` (`getRootCacheDir`, bundled into the
+  CLI by source path), the two proxy agents and `kleur`.
+  `pnpm-lock.yaml`: 84 lines removed, none added; every importer hunk
+  is in `packages/fetch-engine`, the rest are orphaned packages.
+- Guard replaced: `CLI.test.ts` no longer mocks `download` (it does
+  not exist); the new `index.test.ts` pins fetch-engine's export
+  surface. It failed before the change (8 download-path exports) and
+  passes after.
+- Out of scope, reported: `DebugInfo` still prints the cache directory
+  and the `PRISMA_ENGINES_MIRROR`, `PRISMA_BINARIES_MIRROR` and
+  `PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING` variables; `cli`, `client`,
+  `client-generator-js` and `-ts` list fetch-engine without importing
+  `download`.
+- Evidence: `pnpm build` 44/44; fetch-engine 14/14; root `scripts/`
+  tests 59/59; cli `CLI`, `DebugInfo`, `Version` 13/13; eslint clean;
+  no remaining reference to a removed symbol.
+
 ### [DONE] Tasklet D-1: Transaction-control scanner (Rust)
 
 ```

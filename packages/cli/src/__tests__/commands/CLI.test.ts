@@ -1,6 +1,5 @@
 import { defaultTestConfig } from '@prisma-lossless/config'
 import { resolveSchemaEnginePath } from '@prisma-lossless/engines'
-import { download } from '@prisma-lossless/fetch-engine'
 import { jestConsoleContext, jestContext } from '@prisma-lossless/get-platform'
 
 import { CLI } from '../../CLI'
@@ -10,13 +9,6 @@ jest.mock('@prisma-lossless/engines', () => ({
   ...jest.requireActual('@prisma-lossless/engines'),
   resolveSchemaEnginePath: jest.fn(() => {
     throw new Error('schema engine must not be resolved')
-  }),
-}))
-
-jest.mock('@prisma-lossless/fetch-engine', () => ({
-  ...jest.requireActual('@prisma-lossless/fetch-engine'),
-  download: jest.fn(() => {
-    throw new Error('engines must not be downloaded')
   }),
 }))
 
@@ -57,11 +49,10 @@ describe('CLI', () => {
   beforeEach(() => {
     cliInstance = createCLI()
     jest.mocked(resolveSchemaEnginePath).mockClear()
-    jest.mocked(download).mockClear()
   })
 
   describe('schema engine', () => {
-    it('validate neither downloads nor resolves the schema engine', async () => {
+    it('validate does not resolve the schema engine', async () => {
       ctx.fixture('ensure-needed-binaries-exist')
 
       const result = await cliInstance.parse(
@@ -70,7 +61,6 @@ describe('CLI', () => {
       )
 
       expect(result).not.toBeInstanceOf(Error)
-      expect(download).not.toHaveBeenCalled()
       expect(resolveSchemaEnginePath).not.toHaveBeenCalled()
     })
   })

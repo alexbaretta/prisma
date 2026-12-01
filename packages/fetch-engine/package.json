@@ -16,29 +16,15 @@
   "enginesOverride": {},
   "devDependencies": {
     "@types/node": "~20.19.24",
-    "@types/progress": "2.0.7",
-    "del": "6.1.1",
-    "execa": "8.0.1",
     "find-cache-dir": "5.0.0",
     "fs-extra": "11.3.0",
-    "hasha": "5.2.2",
     "http-proxy-agent": "7.0.2",
     "https-proxy-agent": "7.0.6",
     "kleur": "4.1.5",
-    "node-fetch": "3.3.2",
-    "p-filter": "4.1.0",
-    "p-map": "4.0.0",
-    "p-retry": "4.6.2",
-    "progress": "2.0.3",
-    "temp-dir": "2.0.0",
-    "tempy": "1.0.1",
-    "timeout-signal": "2.0.0",
     "typescript": "5.4.5"
   },
   "dependencies": {
-    "@prisma-lossless/debug": "7.10.1-lossless.1",
-    "@prisma-lossless/engines-version": "7.10.1-lossless.1",
-    "@prisma-lossless/get-platform": "7.10.1-lossless.1"
+    "@prisma-lossless/debug": "7.10.1-lossless.1"
   },
   "scripts": {
     "dev": "DEV=true tsx helpers/build.ts",

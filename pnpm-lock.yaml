@@ -1321,34 +1321,16 @@ importers:
       '@prisma-lossless/debug':
         specifier: 7.10.1-lossless.1
         version: link:../debug
-      '@prisma-lossless/engines-version':
-        specifier: 7.10.1-lossless.1
-        version: link:../engines-version
-      '@prisma-lossless/get-platform':
-        specifier: 7.10.1-lossless.1
-        version: link:../get-platform
     devDependencies:
       '@types/node':
         specifier: ~20.19.24
         version: 20.19.25
-      '@types/progress':
-        specifier: 2.0.7
-        version: 2.0.7
-      del:
-        specifier: 6.1.1
-        version: 6.1.1
-      execa:
-        specifier: 8.0.1
-        version: 8.0.1
       find-cache-dir:
         specifier: 5.0.0
         version: 5.0.0
       fs-extra:
         specifier: 11.3.0
         version: 11.3.0
-      hasha:
-        specifier: 5.2.2
-        version: 5.2.2
       http-proxy-agent:
         specifier: 7.0.2
         version: 7.0.2
@@ -1358,30 +1340,6 @@ importers:
       kleur:
         specifier: 4.1.5
         version: 4.1.5
-      node-fetch:
-        specifier: 3.3.2
-        version: 3.3.2
-      p-filter:
-        specifier: 4.1.0
-        version: 4.1.0
-      p-map:
-        specifier: 4.0.0
-        version: 4.0.0
-      p-retry:
-        specifier: 4.6.2
-        version: 4.6.2
-      progress:
-        specifier: 2.0.3
-        version: 2.0.3
-      temp-dir:
-        specifier: 2.0.0
-        version: 2.0.0
-      tempy:
-        specifier: 1.0.1
-        version: 1.0.1
-      timeout-signal:
-        specifier: 2.0.0
-        version: 2.0.0
       typescript:
         specifier: 5.4.5
         version: 5.4.5
@@ -4597,9 +4555,6 @@ packages:
   '@types/pluralize@0.0.33':
     resolution: {integrity: sha512-JOqsl+ZoCpP4e8TDke9W79FDcSgPAR0l6pixx2JHkhnRjvShyYiAYw2LVsnA7K08Y6DeOnaU6ujmENO4os/cYg==}
 
-  '@types/progress@2.0.7':
-    resolution: {integrity: sha512-iadjw02vte8qWx7U0YM++EybBha2CQLPGu9iJ97whVgJUT5Zq9MjAPYUnbfRI2Kpehimf1QjFJYxD0t8nqzu5w==}
-
   '@types/prompts@2.4.9':
     resolution: {integrity: sha512-qTxFi6Buiu8+50/+3DGIWLHM6QuWsEKugJnnP6iv2Mc4ncxE4A/OJkjuVOA+5X0X1S/nq5VJRa8Lu+nwcvbrKA==}
 
@@ -6399,10 +6354,6 @@ packages:
   has-unicode@2.0.1:
     resolution: {integrity: sha512-8Rf9Y83NBReMnx0gFzA8JImQACstCYWUplepDa9xprwwtmgEZUF0h/i5xSA625zB/I37EtrswSST6OXxwaaIJQ==}
 
-  hasha@5.2.2:
-    resolution: {integrity: sha512-Hrp5vIK/xr5SkeN2onO32H0MgNZ0f17HRNH39WfL0SYUNOTZ5Lz1TJ8Pajo/87dYGEFlLMm7mIc/k/s6Bvz9HQ==}
-    engines: {node: '>=8'}
-
   hasown@2.0.2:
     resolution: {integrity: sha512-0hJU9SCPvmMzIBdZFqNPXWa6dqh7WdH0cII9y+CyS8rG3nL48Bclra9HmKhVVUHyPWNH5Y7xDwAB7bfgSjkUMQ==}
     engines: {node: '>= 0.4'}
@@ -7568,10 +7519,6 @@ packages:
   oxc-resolver@1.10.2:
     resolution: {integrity: sha512-NIbwVqoU8Bhl7PVtItHCg+VFFokIDwBgIgFUwFG2Y8ePhxftFh5xG+KLar5PLWXlCP4WunPIuXD3jr3v6/MfRw==}
 
-  p-filter@4.1.0:
-    resolution: {integrity: sha512-37/tPdZ3oJwHaS3gNJdenCDB3Tz26i9sjhnguBtvN0vYlRIiDNnvTWkuh+0hETV9rLPdJ3rlL3yVOYPIAnM8rw==}
-    engines: {node: '>=18'}
-
   p-limit@2.3.0:
     resolution: {integrity: sha512-//88mFWSJx8lxCzwdAABTJL2MyWB12+eIY7MDL2SqLmAkeKU9qxRvWuSyTjm3FUmpBEMuFfckAIqEaVGUDxb6w==}
     engines: {node: '>=6'}
@@ -7599,10 +7546,6 @@ packages:
   p-map@4.0.0:
     resolution: {integrity: sha512-/bjOqmgETBYB5BoEeGVea8dmvHb2m9GLy1E9W43yeyfP6QQCZGFNa+XRceJEuDB6zqr+gKpIAmlLebMpykw/MQ==}
     engines: {node: '>=10'}
-
-  p-map@7.0.3:
-    resolution: {integrity: sha512-VkndIv2fIB99swvQoA65bm+fsmt6UNdGeIB0oxBs+WhAhdh08QA04JXpI7rbB9r08/nkbysKoya9rtDERYOYMA==}
-    engines: {node: '>=18'}
 
   p-reduce@3.0.0:
     resolution: {integrity: sha512-xsrIUgI0Kn6iyDYm9StOpOeK29XM1aboGji26+QEortiFST1hGZaUQOLhtEbqHErPpGW/aSz6allwK2qcptp0Q==}
@@ -7886,10 +7829,6 @@ packages:
   process@0.11.10:
     resolution: {integrity: sha512-cdGef/drWFoydD1JsMzuFf8100nZl+GT+yacc2bEced5f9Rjk4z+WtFUTBu9PhOi9j/jfmBPu0mMEY4wIdAF8A==}
     engines: {node: '>= 0.6.0'}
-
-  progress@2.0.3:
-    resolution: {integrity: sha512-7PiHtLll5LdnKIMw100I+8xJXR5gW2QwWYkT6iJva0bXitZKa/XMrSbdmg3r2Xnaidz9Qumd0VPaMrZlF9V9sA==}
-    engines: {node: '>=0.4.0'}
 
   promise-inflight@1.0.1:
     resolution: {integrity: sha512-6zWPyEOFaQBJYcGMHBKTKJ3u6TBsnMFOIZSa6ce1e/ZrrsOlnHRHbabMjLiBYKp+n44X9eUI6VUPaukCXHuG4g==}
@@ -8554,10 +8493,6 @@ packages:
 
   through2@4.0.2:
     resolution: {integrity: sha512-iOqSav00cVxEEICeD7TjLB1sueEL+81Wpzp2bY17uZjZN0pWZPuo4suZ/61VujxmqSGFfgOcNuTZ85QJwNZQpw==}
-
-  timeout-signal@2.0.0:
-    resolution: {integrity: sha512-YBGpG4bWsHoPvofT6y/5iqulfXIiIErl5B0LdtHT1mGXDFTAhhRrbUpTvBgYbovr+3cKblya2WAOcpoy90XguA==}
-    engines: {node: '>=16'}
 
   tinybench@2.9.0:
     resolution: {integrity: sha512-0+DUvqWMValLmha6lr4kD8iAMK1HzV0/aKnCtWb9v9641TnP/MFb7Pc2bxoxQjTXAErryXVgUOfv2YqNllqGeg==}
@@ -11511,10 +11446,6 @@ snapshots:
 
   '@types/pluralize@0.0.33': {}
 
-  '@types/progress@2.0.7':
-    dependencies:
-      '@types/node': 20.19.37
-
   '@types/prompts@2.4.9':
     dependencies:
       '@types/node': 20.19.37
@@ -13584,11 +13515,6 @@ snapshots:
   has-unicode@2.0.1:
     optional: true
 
-  hasha@5.2.2:
-    dependencies:
-      is-stream: 2.0.1
-      type-fest: 0.8.1
-
   hasown@2.0.2:
     dependencies:
       function-bind: 1.1.2
@@ -15071,10 +14997,6 @@ snapshots:
       '@oxc-resolver/binding-win32-arm64-msvc': 1.10.2
       '@oxc-resolver/binding-win32-x64-msvc': 1.10.2
 
-  p-filter@4.1.0:
-    dependencies:
-      p-map: 7.0.3
-
   p-limit@2.3.0:
     dependencies:
       p-try: 2.2.0
@@ -15102,8 +15024,6 @@ snapshots:
   p-map@4.0.0:
     dependencies:
       aggregate-error: 3.1.0
-
-  p-map@7.0.3: {}
 
   p-reduce@3.0.0: {}
 
@@ -15340,8 +15260,6 @@ snapshots:
   printable-characters@1.0.42: {}
 
   process@0.11.10: {}
-
-  progress@2.0.3: {}
 
   promise-inflight@1.0.1:
     optional: true
@@ -16106,8 +16024,6 @@ snapshots:
   through2@4.0.2:
     dependencies:
       readable-stream: 3.6.2
-
-  timeout-signal@2.0.0: {}
 
   tinybench@2.9.0: {}
 
