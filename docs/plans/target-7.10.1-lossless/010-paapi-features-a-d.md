@@ -1606,7 +1606,7 @@ accept list. Unit tests for serialization and spoofed tags; type tests
 for A6.
 ```
 
-### [ ] Tasklet A-4: DbClock functional tests
+### [DONE] Tasklet A-4: DbClock functional tests
 
 ```
 Functional suite on PostgreSQL with the spec schema plus seenAt
@@ -1658,8 +1658,9 @@ Review and status (A-3 and A-4), 2026-12-01:
   cannot use an index (volatile; sequential scan), while
   `(SELECT clock_timestamp())` can (InitPlan, once per statement,
   after the snapshot). The spec mandates the bare form; documented.
-- Status: done in the working tree, not committed: it passes only with
-  the local engine override. Committed after the engine release.
+- Status: done in the working tree until engine release 3; committed
+  after it, verified against the registry packages (see "Engine
+  release 3").
 
 Pre-implementation review (B-1 and B-2), 2026-12-01 (process note:
 recorded during implementation; the design below was settled and

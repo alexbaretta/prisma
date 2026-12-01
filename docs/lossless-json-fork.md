@@ -93,6 +93,50 @@ safer for persisted JSON, but domain models and third-party canonical
 payload contracts should not expose Prisma JSON implementation details
 unless that is an explicit application contract.
 
+## Database Clock
+
+`Prisma.dbClock()` is the database server's clock when the statement
+runs. On PostgreSQL it compiles to `clock_timestamp()`, never `now()`,
+and it is never evaluated in the client. `plusSeconds(n)` and
+`minusSeconds(n)` shift it by a finite number or `Decimal` of seconds,
+bound as a query parameter.
+
+```ts
+await prisma.token.create({
+  data: { expiresAt: Prisma.dbClock().plusSeconds(900), doc: {} },
+})
+
+await prisma.token.findMany({
+  where: { expiresAt: { gt: Prisma.dbClock() } },
+})
+
+await prisma.token.findMany({
+  where: { doc: { path: ['grant', 'until'], gt: Prisma.dbClock() } },
+})
+```
+
+- Accepted where a single `DateTime` value is: filters `equals`, `not`,
+  `lt`, `lte`, `gt`, `gte` (also in relation filters and `having`), and
+  `DateTime` values in create, createMany, update, updateMany and upsert
+  data, nested writes included. Not accepted in `in`/`notIn`, list
+  fields, `set` operations, `Json` data, primary-identifier fields, or
+  `@db.Time`/`@db.Timetz` fields.
+- `timestamptz` columns get `clock_timestamp()`; Prisma's default
+  `timestamp(3)` columns (UTC wall-clock time without a time zone) get
+  `clock_timestamp() AT TIME ZONE 'UTC'`, the offset applied first.
+  Writing to `timestamp(3)` rounds to milliseconds, like a column
+  `DEFAULT` on the same type.
+- Json paths: the value at `path` is read as text and cast to
+  `timestamptz`. A string without a UTC offset is read in the session's
+  `TimeZone`; a value that is not a timestamp makes the statement fail
+  with PostgreSQL's cast error (it is not treated as false). A missing
+  path gives `NULL` and simply does not match. A Json comparison without
+  `path` is refused.
+- PostgreSQL only: SQLite, MySQL, SQL Server and CockroachDB refuse the
+  clock when the query is built.
+- `clock_timestamp()` is volatile, so PostgreSQL does not use an index
+  for `column > clock_timestamp()` (a sequential scan), unlike `now()`.
+
 ## Single-Transaction `migrate deploy`
 
 ```sh

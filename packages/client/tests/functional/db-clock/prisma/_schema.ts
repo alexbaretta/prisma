@@ -1,0 +1,38 @@
+import { Providers } from '../../_utils/providers'
+import testMatrix from '../_matrix'
+
+export default testMatrix.setupSchema(({ provider }) => {
+  // Prisma Lossless fork (feature A): the spec's Token model. `expiresAt` is `timestamptz`, `seenAt`
+  // is Prisma's default `timestamp(3)` (UTC wall-clock time). SQLite only checks the rejection.
+  const token =
+    provider === Providers.POSTGRESQL
+      ? `
+model Token {
+  id        BigInt    @id @default(autoincrement())
+  issuedAt  DateTime  @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  expiresAt DateTime  @db.Timestamptz(6)
+  seenAt    DateTime?
+  doc       Json
+
+  @@index([expiresAt])
+}`
+      : `
+model Token {
+  id        Int       @id @default(autoincrement())
+  issuedAt  DateTime  @default(now())
+  expiresAt DateTime
+  seenAt    DateTime?
+  doc       Json
+}`
+
+  return /* Prisma */ `
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "${provider}"
+}
+${token}
+`
+})
