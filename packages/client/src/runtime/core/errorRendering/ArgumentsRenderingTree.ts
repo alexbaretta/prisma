@@ -1,5 +1,5 @@
 import { uncapitalize } from '@prisma-lossless/client-common'
-import { isObjectEnumValue } from '@prisma-lossless/client-runtime-utils'
+import { isDbClock, isObjectEnumValue } from '@prisma-lossless/client-runtime-utils'
 import { Writer } from '@prisma-lossless/ts-builders'
 
 import { ErrorFormat } from '../../getPrismaClient'
@@ -101,6 +101,15 @@ function buildInputValue(value: unknown) {
 
   if (isFieldRef(value)) {
     return new ScalarValue(`prisma.${uncapitalize(value.modelName)}.$fields.${value.name}`)
+  }
+
+  if (isDbClock(value)) {
+    const offset = value.offsetSeconds
+    if (offset === undefined) {
+      return new ScalarValue('Prisma.dbClock()')
+    }
+    const method = offset.isNegative() ? 'minusSeconds' : 'plusSeconds'
+    return new ScalarValue(`Prisma.dbClock().${method}(${offset.abs().toFixed()})`)
   }
 
   if (Array.isArray(value)) {

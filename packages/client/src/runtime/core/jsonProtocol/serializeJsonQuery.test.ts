@@ -1,4 +1,4 @@
-import { AnyNull, DbNull, Decimal, JsonNull, LosslessNumber } from '@prisma-lossless/client-runtime-utils'
+import { AnyNull, dbClock, DbNull, Decimal, JsonNull, LosslessNumber } from '@prisma-lossless/client-runtime-utils'
 
 import { field, model, runtimeDataModel } from '../../../testUtils/dataModelBuilder'
 import { MergedExtensionsList } from '../extensions/MergedExtensionsList'
@@ -1721,4 +1721,30 @@ test(`Prisma.skip in omit`, () => {
       }
     }"
   `)
+})
+
+// Prisma Lossless fork (feature A): the database clock.
+describe('database clock', () => {
+  function serializedWhere(where: Record<string, unknown>) {
+    const query = JSON.parse(serialize({ modelName: 'User', action: 'findMany', args: { where } as never }))
+    return query.query.arguments.where
+  }
+
+  test('a bare clock is the DbClock tag with an empty value', () => {
+    expect(serializedWhere({ name: { gt: dbClock() } })).toEqual({
+      name: { gt: { $type: 'DbClock', value: {} } },
+    })
+  })
+
+  test('an offset clock carries its offset as a Decimal', () => {
+    expect(serializedWhere({ name: { gt: dbClock().minusSeconds(60).plusSeconds(new Decimal('0.25')) } })).toEqual({
+      name: { gt: { $type: 'DbClock', value: { offsetSeconds: { $type: 'Decimal', value: '-59.75' } } } },
+    })
+  })
+
+  test('a plain object imitating the tag is sent as Raw and never as the clock', () => {
+    expect(serializedWhere({ name: { gt: { $type: 'DbClock', value: {} } } })).toEqual({
+      name: { gt: { $type: 'Raw', value: { $type: 'DbClock', value: {} } } },
+    })
+  })
 })

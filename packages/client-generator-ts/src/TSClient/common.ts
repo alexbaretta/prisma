@@ -52,6 +52,13 @@ export const LosslessNumber = runtime.LosslessNumber
 export type LosslessNumber = runtime.LosslessNumber
 
 /**
+ * The database server's clock when the statement runs (\`clock_timestamp()\` on PostgreSQL).
+ * Accepted in DateTime filters and write data, and in Json path comparisons.
+ */
+export const dbClock = runtime.dbClock
+export type DbClock = runtime.DbClock
+
+/**
 * Extensions
 */
 export type Extension = runtime.Types.Extensions.UserArgs

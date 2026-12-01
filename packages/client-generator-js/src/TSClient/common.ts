@@ -43,6 +43,7 @@ const {
   skip,
   Decimal,
   LosslessNumber,
+  dbClock,
   Debug,
   DbNull,
   JsonNull,
@@ -80,6 +81,7 @@ Prisma.PrismaClientInitializationError = ${notSupportOnBrowser('PrismaClientInit
 Prisma.PrismaClientValidationError = ${notSupportOnBrowser('PrismaClientValidationError', browser)}
 Prisma.Decimal = Decimal
 Prisma.LosslessNumber = LosslessNumber
+Prisma.dbClock = ${notSupportOnBrowser('dbClock', browser)}
 
 /**
  * Re-export of sql-template-tag
@@ -175,6 +177,13 @@ export type DecimalJsLike = runtime.DecimalJsLike
  * Lossless JSON number
  */
 export import LosslessNumber = runtime.LosslessNumber
+
+/**
+ * The database server's clock when the statement runs (\`clock_timestamp()\` on PostgreSQL).
+ * Accepted in DateTime filters and write data, and in Json path comparisons.
+ */
+export import dbClock = runtime.dbClock
+export import DbClock = runtime.DbClock
 
 /**
 * Extensions

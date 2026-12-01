@@ -8,6 +8,7 @@
 
 import { normalizeJsonFieldText, stringifyJsonFieldValue } from '@prisma-lossless/client-runtime-utils'
 import type {
+  DbClockTaggedValue,
   JsonArgumentValue,
   JsonBatchQuery,
   JsonFieldSelection,
@@ -190,6 +191,10 @@ class Parameterizer {
    * Core parameterization logic for a single value.
    */
   #parameterizeValue(value: unknown, edge: InputEdge): unknown {
+    if (isDbClockTaggedValue(value)) {
+      return this.#handleDbClock(value)
+    }
+
     const classified = classifyValue(value)
 
     switch (classified.kind) {
@@ -214,6 +219,22 @@ class Parameterizer {
 
       default:
         throw new Error(`Unknown value kind ${(classified satisfies never as ValueClass).kind}`)
+    }
+  }
+
+  /**
+   * Prisma Lossless fork (feature A): the clock itself is SQL, not a value, so it stays in the query
+   * shape; its offset is a value and is bound, so every offset shares one compiled plan.
+   */
+  #handleDbClock(clock: DbClockTaggedValue): DbClockTaggedValue {
+    const offset = clock.value.offsetSeconds
+    if (offset === undefined || offset.$type !== 'Decimal') {
+      return clock
+    }
+
+    return {
+      $type: 'DbClock',
+      value: { offsetSeconds: this.#getOrCreatePlaceholder(offset.value, { type: 'Float' }) },
     }
   }
 
@@ -380,6 +401,10 @@ class Parameterizer {
 /**
  * Creates a placeholder object with the given name.
  */
+function isDbClockTaggedValue(value: unknown): value is DbClockTaggedValue {
+  return isTaggedValue(value) && value.$type === 'DbClock'
+}
+
 function createPlaceholder(name: string, type: PlaceholderType): PlaceholderTaggedValue {
   return { $type: 'Param', value: { name, ...type } }
 }

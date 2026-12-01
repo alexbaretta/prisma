@@ -1594,7 +1594,7 @@ Post-implementation review and evidence (A-1 and A-2), 2026-12-01:
 - Not yet verified against a real PostgreSQL: that is A-4, through
   local wasm builds.
 
-### [ ] Tasklet A-3: DbClock client API and typings (TS)
+### [DONE] Tasklet A-3: DbClock client API and typings (TS)
 
 ```
 Add DbClock (immutable, plusSeconds/minusSeconds, finite number or

@@ -288,6 +288,54 @@ describe('parameterizeQuery', () => {
     })
   })
 
+  // Prisma Lossless fork (feature A).
+  describe('database clock', () => {
+    function findByCreatedAt(createdAt: unknown): JsonQuery {
+      return {
+        modelName: 'User',
+        action: 'findMany',
+        query: { arguments: { where: { createdAt } }, selection: { $scalars: true } } as JsonQuery['query'],
+      }
+    }
+
+    it('binds the offset of an offset clock and keeps the clock in the query shape', () => {
+      const clock = { $type: 'DbClock', value: { offsetSeconds: { $type: 'Decimal', value: '-60.5' } } }
+
+      const result = parameterizeQuery(findByCreatedAt(clock), paramGraph)
+
+      expect(result.parameterizedQuery.query.arguments).toEqual({
+        where: {
+          createdAt: {
+            $type: 'DbClock',
+            value: { offsetSeconds: { $type: 'Param', value: { name: '%1', type: 'Float' } } },
+          },
+        },
+      })
+      expect(result.placeholderValues).toEqual({ '%1': '-60.5' })
+    })
+
+    it('leaves the bare clock unchanged', () => {
+      const clock = { $type: 'DbClock', value: {} }
+
+      const result = parameterizeQuery(findByCreatedAt(clock), paramGraph)
+
+      expect(result.parameterizedQuery.query.arguments).toEqual({ where: { createdAt: clock } })
+      expect(result.placeholderValues).toEqual({})
+    })
+
+    it('gives every offset the same query shape', () => {
+      const shape = (seconds: string) =>
+        JSON.stringify(
+          parameterizeQuery(
+            findByCreatedAt({ $type: 'DbClock', value: { offsetSeconds: { $type: 'Decimal', value: seconds } } }),
+            paramGraph,
+          ).parameterizedQuery,
+        )
+
+      expect(shape('60')).toBe(shape('3600'))
+    })
+  })
+
   describe('enum handling', () => {
     it('parameterizes valid enum values', () => {
       const query: JsonQuery = {

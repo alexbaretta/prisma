@@ -30,6 +30,8 @@ export const GraphQLScalarToJSTypeTable = {
   Bytes: 'Bytes',
   Decimal: ['Decimal', 'DecimalJsLike', 'number', 'string'],
   BigInt: ['bigint', 'number'],
+  // Prisma Lossless fork (feature A): the query schema's database clock.
+  DbClock: 'DbClock',
 }
 
 export const JSOutputTypeToInputType = {

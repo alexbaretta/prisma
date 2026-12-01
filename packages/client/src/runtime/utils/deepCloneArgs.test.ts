@@ -1,3 +1,5 @@
+import { dbClock, isDbClock } from '@prisma-lossless/client-runtime-utils'
+
 import { isSkip, skip } from '../core/types'
 import { deepCloneArgs } from './deepCloneArgs'
 
@@ -59,5 +61,14 @@ describe('deepCloneArgs', () => {
 
     expect(cloned.data).toEqual(inner)
     expect(cloned.data).not.toBe(inner)
+  })
+
+  // Prisma Lossless fork (feature A).
+  test('passes DbClock instances through unchanged', () => {
+    const clock = dbClock().plusSeconds(60)
+    const cloned = deepCloneArgs({ where: { expiresAt: { gt: clock } }, data: { at: dbClock() } }) as any
+
+    expect(cloned.where.expiresAt.gt).toBe(clock)
+    expect(isDbClock(cloned.data.at)).toBe(true)
   })
 })

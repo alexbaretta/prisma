@@ -75,6 +75,14 @@ export type EnumTaggedValue = { $type: 'Enum'; value: string }
 export type JsonTaggedValue = { $type: 'Json'; value: string }
 export type RawTaggedValue = { $type: 'Raw'; value: unknown }
 export type PlaceholderTaggedValue = { $type: 'Param'; value: Placeholder }
+/**
+ * Prisma Lossless fork (feature A): the database clock. A bare clock has an empty value; an offset
+ * clock carries a signed number of seconds.
+ */
+export type DbClockTaggedValue = {
+  $type: 'DbClock'
+  value: { offsetSeconds?: DecimalTaggedValue | PlaceholderTaggedValue }
+}
 
 export type JsonInputTaggedValue =
   | DateTaggedValue
@@ -86,6 +94,7 @@ export type JsonInputTaggedValue =
   | EnumTaggedValue
   | RawTaggedValue
   | PlaceholderTaggedValue
+  | DbClockTaggedValue
 
 export type JsonOutputTaggedValue =
   | DateTaggedValue

@@ -1,4 +1,4 @@
-import { LosslessNumber, ObjectEnumValue } from '@prisma-lossless/client-runtime-utils'
+import { DbClock, LosslessNumber, ObjectEnumValue } from '@prisma-lossless/client-runtime-utils'
 import type * as DMMF from '@prisma-lossless/dmmf'
 
 import { DecimalJsLike } from './DecimalJsLike'
@@ -24,6 +24,7 @@ export type JsInputValue =
   | RawParameters
   | JsonConvertible
   | FieldRef<string, unknown>
+  | DbClock
   | JsInputValue[]
   | Skip
   | { [key: string]: JsInputValue }
