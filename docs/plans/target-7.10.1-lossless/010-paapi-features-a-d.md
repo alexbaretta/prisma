@@ -1444,7 +1444,41 @@ build-utils --release --target wasm32-unknown-unknown`: build-utils'
    fork's engines, shown as "Default Engines Hash"), lockfile; then the
    T0d TS and D-3 validation, commits.
 
-### [ ] Tasklet A-1: DbClock value through the engine (Rust)
+### Execution decisions for A-C (2026-12-01)
+
+The user asked to implement A, B and C ("Don't mislead me into
+believing you are done. Implement all features.") and authorized
+pushing to GitHub as necessary (key rule in `~/.claude/CLAUDE.md`:
+the SSH key is used only for the requested pushes). Publishing to npm
+stays user-owned (two-factor approval).
+
+- Engines affected: only `@prisma-lossless/query-compiler-wasm` (SQL)
+  and `@prisma-lossless/prisma-schema-wasm` (DMMF for A's typings).
+  The schema-engine binaries are untouched and stay at
+  `7.10.1-lossless.2`; `enginesVersion` is informational only.
+- Cadence: Rust tasklets first, each committed in `prisma-engines`
+  (A-1, A-2, B-1, B-2, C-1, C-2) with snapshot and unit tests. The
+  TypeScript tasklets (A-3, A-4, B-3, C-3) are developed against
+  local wasm builds through an uncommitted `pnpm-workspace.yaml`
+  override (as in T0b) and are not committed while they pass only
+  with the override. Then one engine release (`7.10.1-lossless.3`
+  of the two wasm packages, published by the user), the pin moves to
+  it, the TS tasklets are verified and committed, then Z releases the
+  fork packages (user publishes).
+- Test oracle for B and C: the connector test kit cannot run as is
+  (its executor uses `@prisma/*` workspace packages from a sibling
+  checkout and fetches over port 22). Instead a differential check
+  runs one seed and a matrix of queries (orderBy forms, skip,
+  positive and negative take, cursor on id and on another unique,
+  distinct, depth 2, query and join strategies) through the published
+  `7.10.1-lossless.1` client (today's in-memory behaviour) and the new
+  build, comparing results per parent; plus committed functional
+  tests B1-B5 and C1-C3 with expected results computed from the seed
+  and transferred-row bounds from a counting adapter.
+- Uncommitted TypeScript work is mirrored outside the scratchpad
+  (which was cleared once) until it can be committed.
+
+### [DONE] Tasklet A-1: DbClock value through the engine (Rust)
 
 ```
 Protocol adapter: parse {"$type":"DbClock","value":{"offsetSeconds"}}
@@ -1461,7 +1495,56 @@ DMMF and unit tests for accept and reject.
 PAAPI correction 1: one source of truth for accepted positions, in the
 Rust query schema.
 
-### [ ] Tasklet A-2: DbClock SQL rendering (Rust)
+Pre-implementation review (A-1 and A-2), 2026-12-01:
+
+- Problem: a query value meaning "the server clock when the statement
+  runs", accepted only in the spec's positions, rendered as
+  `clock_timestamp()` (plus a bound offset) on PostgreSQL.
+- Contract: protocol tag `{"$type":"DbClock","value":{}}` (bare) or
+  `{"$type":"DbClock","value":{"offsetSeconds": <Decimal tag or
+Param>}}` (offset). Bare and offset differ structurally, so a bare
+  clock renders without an interval even though offsets are
+  placeholders. Accepted: DateTime, non-list `equals`, `not`
+  (shorthand), `lt`/`lte`/`gt`/`gte` in every filter type built from
+  the DateTime scalar filter (where, nested `not`, relation filters,
+  and groupBy `having` with `_min`/`_max`, which share the types);
+  Json `lt`/`lte`/`gt`/`gte` with a `path`; DateTime non-list values
+  in create, createMany, update, updateMany and upsert data, nested
+  included, except primary-key fields. Rejected by validation: `in`,
+  `notIn`, list fields, `set` operations, Json `data`, id fields, any
+  other type. Rejected at query build: non-PostgreSQL connectors
+  (CockroachDB included) and a Json comparison without `path`.
+- Layers (prisma-engines): `ArgumentValue::DbClock` from the protocol
+  adapter only (a plain object never matches the clock, a clock never
+  matches another object); a `DbClock`-tagged input object in the
+  query schema, the single source of the accepted positions; the DMMF
+  renders it as the scalar `DbClock` (generators map that name to the
+  runtime class); `ConditionValue::DbClock` and
+  `ScalarWriteOperation::DbClock` in query-structure; a new PostgreSQL
+  capability `DatabaseClock` gates the extractor; quaint nodes for
+  `clock_timestamp()`, `make_interval(secs => $n)` and `AT TIME ZONE
+'UTC'`; the SQL builder picks bare `clock_timestamp()` for
+  `timestamptz` columns and `(clock_timestamp() + offset) AT TIME ZONE
+'UTC'` for `timestamp` (Prisma's default `timestamp(3)`), and
+  `((col #>> path)::timestamptz)` for Json paths without the
+  `JSONB_TYPEOF` guard.
+- A-1 and A-2 land together: `ConditionValue` is matched
+  exhaustively across the SQL builder, so A-1 alone would need stub
+  arms (dead code). One commit, both tasklets.
+- Rejected: a new `PrismaValue` variant (ripples through every value
+  match and the query-plan format for no gain); accepting a plain
+  `{offsetSeconds}` object as the clock (spoofable); computing the
+  time in the client; splicing the offset into SQL text (plan-cache
+  pollution and injection risk); a separate TS accept list (two
+  sources of truth).
+- Validation: query-compiler snapshot tests for each position and
+  each rendering (timestamp vs timestamptz, bare vs offset, Json
+  path, having, createMany, update, upsert); parser and extractor unit
+  tests for accept and reject (spoofed object, list, in/notIn, id,
+  Json data, SQLite/CockroachDB, Json without path); DMMF snapshot;
+  `make pedantic` scope (fmt, clippy) for touched crates.
+
+### [DONE] Tasklet A-2: DbClock SQL rendering (Rust)
 
 ```
 quaint: clock_timestamp() function, interval addition via
@@ -1474,6 +1557,42 @@ the UTC conversion from the column native type (timestamp vs
 timestamptz), offset applied before conversion. Reject on SQLite,
 MySQL, SQL Server, CockroachDB at build time. Snapshots per position.
 ```
+
+Post-implementation review and evidence (A-1 and A-2), 2026-12-01:
+
+- Done as reviewed (one `prisma-engines` commit), with these changes:
+  - PostgreSQL gate: the connector capability set is a full 64-bit
+    flag set, so the extractor checks the connector flavour
+    (`Flavour::Postgres`; CockroachDB, SQLite, MySQL, SQL Server and
+    MongoDB are refused with "supported only on PostgreSQL").
+  - `@db.Time`/`@db.Timetz` fields refuse the clock (PostgreSQL has no
+    time-of-day vs timestamp comparison); `@db.Date` and `timestamp`
+    columns get `AT TIME ZONE 'UTC'`, `timestamptz` the bare clock.
+  - Writes exclude every field of the model's primary identifier, not
+    only `@id` (a model without `@id` is identified by a unique field,
+    whose new value the compiler must know without the database).
+  - Validation messages for an invalid DateTime now list `DbClock`
+    among the allowed types (true; field references appear the same
+    way upstream); one core-tests snapshot updated.
+  - The unused MongoDB connector and the connector test kit's GraphQL
+    adapter got explicit arms (error and unreachable respectively).
+  - Constant offsets are numeric string parameters; a parameterized
+    offset is a `Float` placeholder (PrismaValueType has no Decimal).
+- Evidence: `cargo test -p query-compiler`: the 62 existing snapshots
+  unchanged, 8 new `db-clock-*` snapshots (filter with bare, constant
+  and placeholder offsets on `timestamptz` and `timestamp`, `not`
+  shorthand, Json path `((doc #>> path))::timestamptz`, relation
+  filter, create with nested create, createMany, updateMany, upsert,
+  groupBy `having`), 10 rejection tests (`in`/`notIn`, non-DateTime,
+  list field, Json data, identifier field, spoofed plain object, Json
+  without path, `@db.Time`, SQLite, CockroachDB); 2 quaint doctests;
+  DMMF: odoo snapshot regenerated, diff 12,264 added `DbClock` scalar
+  references and nothing removed; `make test-unit` 1779 passed, 0
+  failed (with `CLICOLOR_FORCE=1`; psl's expect tests assume colour);
+  `make pedantic` clean. D-2's test file was unformatted and got its
+  own formatting commit.
+- Not yet verified against a real PostgreSQL: that is A-4, through
+  local wasm builds.
 
 ### [ ] Tasklet A-3: DbClock client API and typings (TS)
 
