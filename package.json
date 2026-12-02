@@ -32,7 +32,8 @@
     "bench-stdout-only": "node -r esbuild-register scripts/bench.ts",
     "prepare": "is-ci || husky",
     "clean": "git clean -fdx -e /.envrc.local -e /docker/docker-compose.override.yml -e /sandbox -e /.jj",
-    "bundle-size": "pnpm i && pnpm build && pnpm -r --parallel exec pnpm pack && cd packages/bundle-size && pnpm run create-gzip-files"
+    "bundle-size": "pnpm i && pnpm build && pnpm -r --parallel exec pnpm pack && cd packages/bundle-size && pnpm run create-gzip-files",
+    "test:drop-stale-databases": "tsx scripts/ci/test-databases.ts"
   },
   "devDependencies": {
     "@eslint-community/eslint-plugin-eslint-comments": "4.4.1",
@@ -50,6 +51,7 @@
     "@types/graphviz": "0.0.39",
     "@types/jest": "29.5.14",
     "@types/node": "~20.19.37",
+    "@types/pg": "^8.16.0",
     "@types/resolve": "1.20.6",
     "@typescript-eslint/eslint-plugin": "7.15.0",
     "@typescript-eslint/parser": "7.15.0",
@@ -84,6 +86,7 @@
     "p-map": "4.0.0",
     "p-reduce": "3.0.0",
     "p-retry": "4.6.2",
+    "pg": "^8.16.3",
     "prettier": "3.6.2",
     "prettier2": "npm:prettier@2.8.8",
     "regenerator-runtime": "0.14.1",

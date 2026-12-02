@@ -66,6 +66,9 @@ importers:
       '@types/node':
         specifier: ~20.19.37
         version: 20.19.37
+      '@types/pg':
+        specifier: ^8.16.0
+        version: 8.20.0
       '@types/resolve':
         specifier: 1.20.6
         version: 1.20.6
@@ -168,6 +171,9 @@ importers:
       p-retry:
         specifier: 4.6.2
         version: 4.6.2
+      pg:
+        specifier: ^8.16.3
+        version: 8.16.3
       prettier:
         specifier: 3.6.2
         version: 3.6.2
@@ -7652,9 +7658,6 @@ packages:
   pg-protocol@1.10.3:
     resolution: {integrity: sha512-6DIBgBQaTKDJyxnXaLiLR8wBpQQcGWuAESkRBX/t6OwA8YsqP+iVSiond2EDy6Y/dsGk8rh/jtax3js5NeV7JQ==}
 
-  pg-protocol@1.6.1:
-    resolution: {integrity: sha512-jPIlvgoD63hrEuihvIg+tJhoGjUsLPn6poJY9N5CnlPd91c2T18T/9zBtLxZSb1EhYxBRoZJtzScCaWlYLtktg==}
-
   pg-protocol@1.7.1:
     resolution: {integrity: sha512-gjTHWGYWsEgy9MsY0Gp6ZJxV24IjDqdpTW7Eh0x+WfJLFsm/TJx1MzL6T0D88mBvkpxotCQ6TwW6N+Kko7lhgQ==}
 
@@ -11435,12 +11438,12 @@ snapshots:
   '@types/pg@8.11.6':
     dependencies:
       '@types/node': 20.19.37
-      pg-protocol: 1.6.1
+      pg-protocol: 1.10.3
       pg-types: 4.0.2
 
   '@types/pg@8.20.0':
     dependencies:
-      '@types/node': 25.5.0
+      '@types/node': 20.19.37
       pg-protocol: 1.10.3
       pg-types: 2.2.0
 
@@ -15102,8 +15105,6 @@ snapshots:
       pg: 8.14.1
 
   pg-protocol@1.10.3: {}
-
-  pg-protocol@1.6.1: {}
 
   pg-protocol@1.7.1: {}
 

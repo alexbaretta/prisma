@@ -13,6 +13,7 @@ import semver from 'semver'
 
 import { prisma as enginesVersionMetadata } from '../../packages/engines-version/package.json'
 import { LOSSLESS_PUBLIC_RELEASE_PACKAGES, validateLosslessPublicPackageMetadata } from '../lossless-public-release'
+import { describeDropResult, dropStaleTestDatabases } from './test-databases'
 
 const onlyPackages = process.env.ONLY_PACKAGES ? process.env.ONLY_PACKAGES.split(',') : null
 const skipPackages = process.env.SKIP_PACKAGES ? process.env.SKIP_PACKAGES.split(',') : null
@@ -780,14 +781,20 @@ async function testPackages(packages: Packages, publishOrder: string[][]): Promi
   console.log(bold(`\nRun ${cyan('tests')}. Testing order:`))
   console.log(order)
 
-  for (const pkgName of order) {
-    const pkg = packages[pkgName]
-    if (hasTestScript(pkg)) {
-      console.log(`\nTesting ${magenta(pkg.name)}`)
-      await run(path.dirname(pkg.path), 'pnpm run test')
-    } else {
-      console.log(`\nSkipping ${magenta(pkg.name)}, as it doesn't have tests`)
+  try {
+    for (const pkgName of order) {
+      const pkg = packages[pkgName]
+      if (hasTestScript(pkg)) {
+        console.log(`\nTesting ${magenta(pkg.name)}`)
+        await run(path.dirname(pkg.path), 'pnpm run test')
+      } else {
+        console.log(`\nSkipping ${magenta(pkg.name)}, as it doesn't have tests`)
+      }
     }
+  } finally {
+    // Prisma Lossless fork: clean up the databases the tests created, also after a failure.
+    console.log(bold(`\nDrop stale ${cyan('test databases')}.`))
+    console.log(describeDropResult(await dropStaleTestDatabases(process.env)))
   }
 }
 
