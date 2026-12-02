@@ -1,6 +1,6 @@
 {
   "name": "@prisma-lossless/streams-local",
-  "version": "7.10.1-lossless.2",
+  "version": "7.10.1-lossless.3",
   "description": "Node and Bun local Prisma Streams runtime for trusted development workflows.",
   "repository": {
     "type": "git",

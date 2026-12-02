@@ -1,6 +1,6 @@
 {
   "name": "@prisma-lossless/driver-adapter-utils",
-  "version": "7.10.1-lossless.2",
+  "version": "7.10.1-lossless.3",
   "description": "Internal set of utilities and types for Prisma's driver adapters.",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
@@ -36,6 +36,6 @@
   "license": "Apache-2.0",
   "sideEffects": false,
   "dependencies": {
-    "@prisma-lossless/debug": "7.10.1-lossless.2"
+    "@prisma-lossless/debug": "7.10.1-lossless.3"
   }
 }

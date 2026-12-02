@@ -146,7 +146,7 @@ describe('getDMMF', () => {
           Validation Error Count: 2
           [Context: getDmmf]
 
-          Prisma CLI Version : 7.10.1-lossless.2"
+          Prisma CLI Version : 7.10.1-lossless.3"
         `)
       }
     })
@@ -180,7 +180,7 @@ describe('getDMMF', () => {
           Validation Error Count: 1
           [Context: getDmmf]
 
-          Prisma CLI Version : 7.10.1-lossless.2"
+          Prisma CLI Version : 7.10.1-lossless.3"
         `)
       }
     })
@@ -278,7 +278,7 @@ describe('getDMMF', () => {
           Validation Error Count: 6
           [Context: getDmmf]
 
-          Prisma CLI Version : 7.10.1-lossless.2"
+          Prisma CLI Version : 7.10.1-lossless.3"
         `)
       }
     })

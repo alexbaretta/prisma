@@ -296,12 +296,32 @@ implicit (`isDefaultTag` in npm 11's `publish.js`), so an explicit
 code); `getLosslessPublicDistTag` returns `latest` or the custom tag,
 tested; root `scripts` tests 59/59.
 
-### [ ] Tasklet G-5: Fork release 3 validation
+### [DONE] Tasklet G-5: Fork release 3 validation
 
 ```
 Bump the fork packages to 7.10.1-lossless.3, repo-root pnpm build and
 pnpm test (recorded exceptions), publish dry run; the user publishes.
 ```
+
+Evidence (G-5), 2026-12-02:
+
+- Every fork package moves from `7.10.1-lossless.2` to `.3` (67 files;
+  the lockfile changes only the 167 fork version lines). The three
+  schema-engine platform pins and their `minimumReleaseAgeExclude`
+  entries stay at `7.10.1-lossless.2` (feature G does not change the
+  schema engine).
+- Gate on that tree: `pnpm build` 44/44; runtime wasm equal to engine
+  release 5 (`a9f81215...`); functional `nested-pagination` 701,
+  `db-clock` 12 (PostgreSQL) and 1 (SQLite),
+  `relation-load-strategy-default` 18, upstream
+  `relation-load-strategy` 33 and `relation-load-strategy-unsupported`
+  15; root `pnpm test` and each later package: only the recorded
+  exceptions (adapter-better-sqlite3 upstream test, internals 2 mysql,
+  migrate 33 identical, integration-tests mysql and mariadb files);
+  client 716 / 1 skipped, cli 267, internals 179, adapter-pg 77;
+  `pnpm publish-lossless-public-dryrun` publishes all 15 packages at
+  `7.10.1-lossless.3` directly on `latest`; no test database left.
+- Pending (user-owned): `pnpm publish-lossless-public`.
 
 ## 6. Pre-implementation review (G-1, G-2), 2026-12-01
 

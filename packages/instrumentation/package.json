@@ -1,6 +1,6 @@
 {
   "name": "@prisma-lossless/instrumentation",
-  "version": "7.10.1-lossless.2",
+  "version": "7.10.1-lossless.3",
   "description": "OpenTelemetry compliant instrumentation for Prisma Client",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
@@ -29,7 +29,7 @@
     "@opentelemetry/api": "1.9.0",
     "@opentelemetry/context-async-hooks": "2.1.0",
     "@opentelemetry/sdk-trace-base": "2.1.0",
-    "@prisma-lossless/instrumentation-contract": "7.10.1-lossless.2",
+    "@prisma-lossless/instrumentation-contract": "7.10.1-lossless.3",
     "@types/node": "~20.19.24",
     "typescript": "5.4.5"
   },

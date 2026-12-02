@@ -151,7 +151,7 @@ describe('validate', () => {
             Validation Error Count: 2
             [Context: validate]
 
-            Prisma CLI Version : 7.10.1-lossless.2"
+            Prisma CLI Version : 7.10.1-lossless.3"
           `)
         }
       })
@@ -186,7 +186,7 @@ describe('validate', () => {
             Validation Error Count: 1
             [Context: validate]
 
-            Prisma CLI Version : 7.10.1-lossless.2"
+            Prisma CLI Version : 7.10.1-lossless.3"
           `)
         }
       })
@@ -300,7 +300,7 @@ describe('validate', () => {
             Validation Error Count: 6
             [Context: validate]
 
-            Prisma CLI Version : 7.10.1-lossless.2"
+            Prisma CLI Version : 7.10.1-lossless.3"
           `)
         }
       })
@@ -427,7 +427,7 @@ describe('validate', () => {
             Validation Error Count: 6
             [Context: validate]
 
-            Prisma CLI Version : 7.10.1-lossless.2"
+            Prisma CLI Version : 7.10.1-lossless.3"
           `)
         }
       })

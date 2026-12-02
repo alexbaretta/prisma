@@ -1,6 +1,6 @@
 {
   "name": "@prisma-lossless/generator-helper",
-  "version": "7.10.1-lossless.2",
+  "version": "7.10.1-lossless.3",
   "description": "This package is intended for Prisma's internal use",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -15,9 +15,9 @@
   "homepage": "https://www.prisma.io",
   "bugs": "https://github.com/prisma/prisma/issues",
   "dependencies": {
-    "@prisma-lossless/debug": "7.10.1-lossless.2",
-    "@prisma-lossless/dmmf": "7.10.1-lossless.2",
-    "@prisma-lossless/generator": "7.10.1-lossless.2"
+    "@prisma-lossless/debug": "7.10.1-lossless.3",
+    "@prisma-lossless/dmmf": "7.10.1-lossless.3",
+    "@prisma-lossless/generator": "7.10.1-lossless.3"
   },
   "scripts": {
     "dev": "DEV=true tsx helpers/build.ts",

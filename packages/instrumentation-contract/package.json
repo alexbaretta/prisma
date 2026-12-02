@@ -1,6 +1,6 @@
 {
   "name": "@prisma-lossless/instrumentation-contract",
-  "version": "7.10.1-lossless.2",
+  "version": "7.10.1-lossless.3",
   "description": "Shared types and utilities for Prisma instrumentation",
   "main": "dist/index.js",
   "module": "dist/index.mjs",

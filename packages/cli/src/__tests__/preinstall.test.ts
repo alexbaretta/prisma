@@ -99,10 +99,10 @@ it('should allow lossless-only consumer package metadata', () => {
   expect(
     findStockPrismaDependencies({
       dependencies: {
-        '@prisma-lossless/client': '7.10.1-lossless.2',
+        '@prisma-lossless/client': '7.10.1-lossless.3',
       },
       devDependencies: {
-        '@prisma-lossless/cli': '7.10.1-lossless.2',
+        '@prisma-lossless/cli': '7.10.1-lossless.3',
       },
     }),
   ).toEqual([])
