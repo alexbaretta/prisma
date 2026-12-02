@@ -18,6 +18,8 @@ import { bold, dim, green, italic, red } from 'kleur/colors'
 
 import { Migrate } from '../Migrate'
 import { ensureDatabaseExists, parseDatasourceInfo } from '../utils/ensureDatabaseExists'
+import { listMigrations } from '../utils/listMigrations'
+import { migrationsUpTo } from '../utils/migrationsUpTo'
 import { printDatasource } from '../utils/printDatasource'
 import { printFilesFromMigrationIds } from '../utils/printFiles'
 
@@ -40,6 +42,8 @@ ${bold('Options')}
                --schema   Custom path to your Prisma schema
    --single-transaction   Apply all pending migrations and their history in one
                           transaction: all of them, or none (PostgreSQL only)
+          --to <name>   Apply the pending migrations up to and including the
+                          named one (e.g. 20240101000002_add_post)
 
 ${bold('Examples')}
 
@@ -51,6 +55,9 @@ ${bold('Examples')}
 
   Apply all pending migrations atomically
   ${dim('$')} ${cliCommand} migrate deploy --single-transaction
+
+  Apply the pending migrations up to a given one
+  ${dim('$')} ${cliCommand} migrate deploy --to 20240101000002_add_post
 
 ${bold('Single transaction')}
 
@@ -83,6 +90,7 @@ export class MigrateDeploy implements Command {
         '--schema': String,
         '--config': String,
         '--single-transaction': Boolean,
+        '--to': String,
         '--telemetry-information': String,
       },
       false,
@@ -104,6 +112,12 @@ export class MigrateDeploy implements Command {
       }),
     })
     const { migrationsDirPath } = inferDirectoryConfig(schemaContext, config)
+
+    // Prisma Lossless fork (H-11): an unknown `--to` migration fails before any database contact.
+    const toMigration = args['--to']
+    if (toMigration !== undefined) {
+      migrationsUpTo(await listMigrations(migrationsDirPath, ''), toMigration)
+    }
 
     const singleTransaction = args['--single-transaction'] === true
     if (singleTransaction) {
@@ -177,7 +191,7 @@ export class MigrateDeploy implements Command {
     let migrationIds: string[]
     try {
       process.stdout.write('\n') // empty line
-      const { appliedMigrationNames } = await migrate.applyMigrations({ singleTransaction })
+      const { appliedMigrationNames } = await migrate.applyMigrations({ singleTransaction, toMigration })
       migrationIds = appliedMigrationNames
     } finally {
       // Stop engine

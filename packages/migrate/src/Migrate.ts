@@ -14,6 +14,7 @@ import { SchemaEngineCLI } from './SchemaEngineCLI'
 import type { EngineArgs, EngineResults } from './types'
 import { createMigration, writeMigrationLockfile, writeMigrationScript } from './utils/createMigration'
 import { listMigrations } from './utils/listMigrations'
+import { migrationsUpTo } from './utils/migrationsUpTo'
 
 type MigrateSetupInput = {
   schemaEngineConfig: SchemaEngineConfigInternal
@@ -186,7 +187,7 @@ export class Migrate {
    * before the engine is asked to apply anything.
    */
   public async applyMigrations(
-    options: { singleTransaction?: boolean } = {},
+    options: { singleTransaction?: boolean; toMigration?: string } = {},
   ): Promise<EngineResults.ApplyMigrationsOutput> {
     if (!this.migrationsDirectoryPath) throw new Error('this.migrationsDirectoryPath is undefined')
 
@@ -194,7 +195,10 @@ export class Migrate {
       await this.assertSchemaEngineCapability('applyMigrations.singleTransaction')
     }
 
-    const migrationsList = await listMigrations(this.migrationsDirectoryPath, this.shadowDbInitScript)
+    const allMigrations = await listMigrations(this.migrationsDirectoryPath, this.shadowDbInitScript)
+    // Prisma Lossless fork (H-11): `migrate deploy --to` applies the migrations up to the named one.
+    const migrationsList =
+      options.toMigration === undefined ? allMigrations : migrationsUpTo(allMigrations, options.toMigration)
 
     return this.engine.applyMigrations({
       migrationsList,

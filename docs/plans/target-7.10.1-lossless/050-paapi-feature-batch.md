@@ -85,6 +85,47 @@ it (15 published fork packages, the two wasm engines, the three
 schema-engine platform packages); user-approved npm commands.
 ```
 
+### [DONE] Tasklet H-11: migrate deploy up to a named migration
+
+```
+prisma-lossless migrate deploy --to <migration name> applies the
+pending migrations of the directory, in order, up to and including
+the named one. An unknown name fails before any database contact and
+applies nothing. Composes with --single-transaction. The engine
+receives the truncated migration list; it already applies "listed
+minus applied" and ignores applied migrations missing from the list.
+Tests: unit test of the truncation; PostgreSQL deploy tests (up to a
+migration, then the rest; unknown name; with --single-transaction;
+target already applied).
+```
+
+Pre-implementation review (H-11), 2026-12-02:
+
+- Problem: a staged deploy cannot stop after a given migration.
+- Contract: `--to X` applies exactly the pending migrations ordered up
+  to and including `X`, or nothing when `X` is not in the directory.
+- Layer: the CLI (`packages/migrate`), which builds the migration list
+  the engine applies (`Migrate.applyMigrations` via `listMigrations`);
+  verified in `schema-engine/commands/src/commands/apply_migrations.rs`
+  that the engine applies the listed migrations not yet applied and
+  has no check for applied migrations missing from the list, so no
+  engine change.
+- Rejected: an engine flag (a schema-engine binary release for a list
+  filter the CLI already owns); deleting or hiding migration
+  directories (side effects on the user's files).
+- Validation: as listed in the tasklet.
+
+Post-implementation review (H-11), 2026-12-02: `migrationsUpTo`
+(`packages/migrate/src/utils`) truncates the list and is used both for
+the early check in `MigrateDeploy` (right after the migrations
+directory is known, before `Migrate.setup`) and by
+`Migrate.applyMigrations({ toMigration })`; help text and an example
+added. Evidence: unit tests 2/2; PostgreSQL deploy tests 3/3 (up to
+`add_post`, the target again gives "No pending migrations", the rest
+afterwards; with `--single-transaction`; an unknown name creates not
+even the history table); the single-transaction suite still passes;
+migrate build passes.
+
 ### [ ] Tasklets H-1 to H-12
 
 Each request gets its own pre-implementation review here before its
