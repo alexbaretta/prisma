@@ -167,7 +167,7 @@ Post-implementation review (G-1), 2026-12-01:
   explicit `query` under a `"join"` default: four); `make test-unit`
   1789/0, `make pedantic` clean. Engine commit `ff47ff0877a`.
 
-### [ ] Tasklet G-2: Strict join (Rust)
+### [DONE] Tasklet G-2: Strict join (Rust)
 
 ```
 With strictRelationLoadStrategy and an explicit 'join': core returns
@@ -179,6 +179,35 @@ with the same kind of error. The negative-take reversal is allowed.
 Unspecified strategies keep falling back. Tests: one per condition,
 top level and nested, plus the allowed reversal.
 ```
+
+Post-implementation review (G-2), 2026-12-01:
+
+- `get_relation_load_strategy`: an explicit `join` with strict mode
+  returns an input error from `strict_join_blocker` (cursor anywhere;
+  `requires_inmemory_distinct(Join)` at any level, the predicate the
+  compiler uses to plan in-memory steps), naming the reason and the
+  relation path, e.g. "a `cursor` on `posts.comments` needs the
+  `query` strategy". Under the join strategy every in-memory step but
+  the negative-`take` reversal comes from that predicate, so the check
+  lives in one place before translation. A write's read-back is built
+  as a findUnique and so is covered.
+- Subproblem found by the tests (bug, also in stock Prisma): a
+  `distinct` on a `@db.Json`/`@db.Xml` field with no `orderBy` counted
+  as a native `DISTINCT ON` under the join strategy (and under the
+  query strategy with `nativeDistinct`), which PostgreSQL refuses
+  ("could not identify an equality operator for type json", verified).
+  Violated contract: `can_distinct_in_db` must mean the database can
+  de-duplicate. Fixed in that layer (`distinct_fields_comparable`,
+  shared with `distinct_by_window`); such a distinct stays in memory.
+  Rejected: special-casing it in the strict check (the non-strict query
+  would still fail at runtime). Test `a_json_distinct_is_never_a_
+distinct_on` and the strict json case fail before, pass after.
+- Evidence: compiler tests 8/8 (one statement for a four-level
+  findUnique, negative take and a compatible distinct; errors for a
+  top-level and a nested cursor, an incompatible distinct, a json
+  distinct, a many-to-many distinct, a write's read-back; fallback
+  without strict mode or without an explicit join); `make test-unit`
+  1795/0, `make pedantic` clean. Engine commit `022826a79e8`.
 
 ### [ ] Tasklet G-3: Engine release 5 and pin
 
@@ -199,7 +228,9 @@ findUnique and findFirst four levels deep is exactly one statement
 with results equal to the query strategy's; strict errors for each
 condition with no statement sent; a schema without the setting keeps
 today's behaviour; prisma validate errors for invalid values and the
-missing preview. Document the settings in docs/lossless-json-fork.md.
+missing preview. A @db.Json distinct without orderBy under the join
+strategy returns de-duplicated rows instead of a database error.
+Document the settings in docs/lossless-json-fork.md.
 ```
 
 ### [ ] Tasklet G-5: Fork release 3 validation
