@@ -47,6 +47,8 @@ testMatrix.setupTestSuite(
       if (provider === Providers.POSTGRESQL) {
         // @ts-test-if: provider === Providers.POSTGRESQL
         await prisma.holder.deleteMany()
+        // @ts-test-if: provider === Providers.POSTGRESQL
+        await prisma.stamp.deleteMany()
       }
     })
 
@@ -353,6 +355,40 @@ testMatrix.setupTestSuite(
         // Same machine: the database clock is within a few seconds of the client's.
         expect(Math.abs(clock.getTime() - before)).toBeLessThan(5_000)
         expect(await prisma.$dbNow()).toBeInstanceOf(Date)
+      })
+
+      // H-9: `@default(now())` and `@updatedAt` are the database's transaction time, not the client's.
+      test('H-9: now() defaults and updatedAt come from the database transaction time', async () => {
+        // A timestamp(3) column holds the database's microsecond instant rounded to the
+        // millisecond; a JS Date of that instant is truncated: they differ by 0 or 1 ms.
+        const expectRoundedToMs = (stored: Date, instant: Date) =>
+          expect([0, 1]).toContain(stored.getTime() - instant.getTime())
+        const [created, dbNow] = await prisma.$transaction(async (tx) => {
+          // @ts-test-if: provider === Providers.POSTGRESQL
+          const created = await tx.stamp.create({ data: { name: 'a' } })
+          return [created, await tx.$dbNow()] as const
+        })
+        // timestamptz(6): exactly the transaction's now(); timestamp(3): the same instant in ms.
+        expect(created.createdAt.getTime()).toBe(dbNow.getTime())
+        expectRoundedToMs(created.seenAt, dbNow)
+        expect(created.updatedAt.getTime()).toBe(created.seenAt.getTime())
+
+        const [updated, updateNow] = await prisma.$transaction(async (tx) => {
+          await tx.$executeRawUnsafe('SELECT pg_sleep(0.05)')
+          // @ts-test-if: provider === Providers.POSTGRESQL
+          const updated = await tx.stamp.update({ where: { id: created.id }, data: { name: 'b' } })
+          return [updated, await tx.$dbNow()] as const
+        })
+        expect(updated.createdAt.getTime()).toBe(created.createdAt.getTime())
+        expectRoundedToMs(updated.updatedAt, updateNow)
+
+        // createMany: every row stamped with the one transaction time.
+        // @ts-test-if: provider === Providers.POSTGRESQL
+        await prisma.stamp.createMany({ data: [{ name: 'c' }, { name: 'd' }] })
+        const [stamps] = await prisma.$queryRawUnsafe<{ created: number; seen: number }[]>(
+          `SELECT COUNT(DISTINCT "createdAt")::int AS "created", COUNT(DISTINCT "seenAt")::int AS "seen" FROM "Stamp" WHERE "name" IN ('c', 'd')`,
+        )
+        expect(stamps).toEqual({ created: 1, seen: 1 })
       })
 
       test('the clock survives the argument copy made for query extensions', async () => {

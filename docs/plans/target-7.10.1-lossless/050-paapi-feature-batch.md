@@ -168,7 +168,7 @@ batch sharing one time, plain and extended clients) and 2/2 on SQLite
 (refusal); types for both providers; generators 50 and 21, client 716
 / 1 skipped.
 
-### [ ] Tasklet H-9: @default(now()) and @updatedAt by the database
+### [DONE] Tasklet H-9: @default(now()) and @updatedAt by the database
 
 ```
 On PostgreSQL the now() value generator of @default(now()) and
@@ -204,6 +204,231 @@ Pre-implementation review (H-9), 2026-12-02:
   `now()`, independent of a skewed client clock, on `timestamptz` and
   `timestamp(3)` columns, createdAt equal to updatedAt on create);
   SQLite unchanged.
+
+Post-implementation review (H-9), 2026-12-02: engines `2479ef3f5fa`.
+The generator is rendered by the SQL builder (`db_clock.rs`) and left
+unbound by the compiler only for PostgreSQL writes; raw queries are
+excluded before `wq.model()`. No client-side compensation. Evidence:
+`tests/database_now.rs` 5/5, `make test-unit` green, `db-clock` 15/15
+on PostgreSQL (3 runs) and 2/2 on SQLite on a dev wasm of the branch.
+The functional test compares a `timestamp(3)` value with the JS `Date`
+of the microsecond instant to within the database's rounding (0-1 ms).
+
+### [DONE] Tasklet H-2: Json object containment and key filters
+
+```
+PostgreSQL Json filters, with the existing optional path:
+object_contains: Json (target is an object containing the given
+object, jsonb @>), has_key: String and has_no_key: String (target is
+an object with / without the key, jsonb ?). NOT inverts them as the
+other Json filters. Offered only on PostgreSQL. Rendered with the
+existing type guard (jsonb_typeof = 'object') so ? never matches
+array elements.
+```
+
+Pre-implementation review (H-2), 2026-12-02:
+
+- Problem: no Json filter for object containment or key existence.
+- Contract: `object_contains: v` matches rows whose target (the field,
+  or the value at `path`) is a JSON object and `target @> v`;
+  `has_key: k` rows whose target is an object with key `k`;
+  `has_no_key: k` rows whose target is an object without `k`. A SQL
+  NULL or non-object target matches none of them (as `array_contains`
+  with a non-array target).
+- Layer: the query schema offers the fields (so validation and the
+  DMMF, hence the client types, follow); the filter extractor maps them
+  to `json_contains`/`json_not_contains` with two new
+  `JsonTargetType`s, `Object` and `Key`; the SQL filter visitor renders
+  them next to `array_contains`. No new `ScalarCondition`.
+- Rejected: `jsonb_exists()` instead of `?` (cannot use a GIN index);
+  `has_no_key` as `NOT has_key` only (the peer asked for both; NOT
+  stays available).
+- Note: `@>` and `?` need `jsonb`, Prisma's PostgreSQL `Json` type; a
+  `@db.Json` column fails in PostgreSQL ("operator does not exist").
+- Validation: compiler tests for the SQL (field and path, NOT);
+  functional tests on PostgreSQL; the fields are absent on SQLite.
+
+Post-implementation review (H-2), 2026-12-02: engines `004d61c5818`.
+No new condition type; `has_no_key` is `NOT has_key` inside the
+extractor, so the visitor keeps one rendering. Evidence:
+`tests/json_filters.rs`, `json-filters-pg` 4/4 (object, array, string,
+JSON null, SQL NULL rows), types pass.
+
+### [DONE] Tasklet H-6: Substring filter over JSON array elements
+
+```
+PostgreSQL Json filter array_element_contains: String, with the
+existing path and mode: rows whose target is an array with at least
+one element whose text contains the string (case-insensitive with
+mode: insensitive). Rendered EXISTS (SELECT 1 FROM
+jsonb_array_elements_text(target) AS e(v) WHERE e.v LIKE / ILIKE
+'%...%') with the array type guard; the pattern is built as for
+string_contains (wildcards are not escaped, as upstream). Uppercase
+NOT inverts it.
+```
+
+Pre-implementation review (H-6), 2026-12-02:
+
+- Problem: `string_contains` tests a JSON string, `array_contains` an
+  exact element; no filter matches a substring inside array elements.
+- Contract: true when the target is an array and some element's text
+  (`jsonb_array_elements_text`: strings unquoted, other values as
+  JSON text) contains the input, case-folded with `insensitive`.
+- Layer: query schema (field), filter extractor (`json_contains` with
+  a new `JsonTargetType::ArrayElement`), SQL filter visitor; quaint
+  gains a PostgreSQL-only `JsonArrayElementsLike` function rendering
+  the `EXISTS` (quaint has no set-returning functions in `FROM`).
+- Rejected: casting the array to text and using `LIKE` (matches keys,
+  quotes and separators); a client-side filter.
+- Validation: compiler tests (SQL, path, insensitive, NOT);
+  functional tests on PostgreSQL.
+
+Subproblem review (H-6 non-array targets), 2026-12-02:
+
+- Problem: with any row whose target is not an array (object, string,
+  JSON null), the negated filter fails: `ERROR: cannot extract
+elements from an object` (reproduced on PostgreSQL 18 with the
+  rendered `EXISTS (...) OR JSONB_TYPEOF(..) != 'array'`). The type
+  guard beside the `EXISTS` does not protect it: PostgreSQL does not
+  promise to evaluate `AND`/`OR` operands in order.
+- Contract: a non-array or NULL target never matches and never fails.
+- Layer: quaint's PostgreSQL rendering of `json_array_elements_like`,
+  which owns the set-returning call: it scans
+  `CASE WHEN JSONB_TYPEOF(x) = 'array' THEN x END`, so a non-array
+  is a NULL argument and yields no elements. The outer guard stays
+  (it gives NOT its meaning for non-arrays).
+- Rejected: relying on operand order (unspecified); a
+  `jsonb_path_exists` rewrite (a different matcher than LIKE).
+- Validation: the quaint doctest and compiler tests show the guard;
+  the functional suite has object, string, JSON null and SQL NULL
+  rows under the plain and the NOT filter.
+
+Post-implementation review (H-6), 2026-12-02: engines `1de8ea0e6b4`
+and the guard fix `45ca956efae` (subproblem above: failing compiler
+test and doctest first). Evidence: `json-filters-pg` 4/4 including the
+NOT filter over non-array targets; types pass.
+
+### [DONE] Tasklet H-3: groupBy over a truncated DateTime
+
+```
+groupBy accepts truncate: { <DateTime field>: 'second' | 'minute' |
+'hour' | 'day' | 'week' | 'month' | 'quarter' | 'year' } on
+PostgreSQL. Each truncated field must be in `by`; it is selected and
+grouped as date_trunc(unit, column) (date_trunc(unit, column, 'UTC')
+for timestamptz, so buckets are UTC like Prisma's timestamp columns)
+and returned under its own name; orderBy on it sorts by the bucket.
+having on a truncated field is refused (the raw column is not
+grouped). Other providers do not offer the argument.
+```
+
+Pre-implementation review (H-3), 2026-12-02:
+
+- Problem: grouping by day or hour needs raw SQL.
+- Contract: the result has one row per bucket of the truncated fields
+  (and the other `by` fields), the field's value is the bucket start,
+  aggregates are over the bucket's rows.
+- Layer: query schema (`truncate` input object per model with the
+  model's DateTime fields, enum `DateTimeTruncation`); the `groupBy`
+  extractor validates and carries `(field, unit)` pairs in
+  `AggregateRecordsQuery`; `QueryBuilder::build_aggregate` passes them
+  to `read::group_by_aggregate`, which builds the select from
+  `unordered_select` and replaces the truncated field in the
+  selection, `GROUP BY` and the matching `ORDER BY` entries (the
+  definitions align with `args.order_by`); quaint gains a PostgreSQL
+  `date_trunc` function (other visitors refuse it).
+- Rejected: `by` entries as objects (changes the shape of `by`, which
+  the generated TypeScript types special-case); grouping by an output
+  alias (PostgreSQL resolves `GROUP BY name` to the input column
+  first).
+- Validation: compiler tests (SQL for timestamp and timestamptz,
+  orderBy on the bucket, refusals: field not in `by`, `having` on a
+  truncated field, SQLite); functional tests on PostgreSQL; the
+  generated groupBy types accept `truncate`.
+
+Post-implementation review (H-3), 2026-12-02: engines `60b12ec6bc7`.
+The truncation lives in the aggregate query and its SQL builder; the
+refusals are in the extractor, before SQL. The odoo DMMF snapshot
+diff is additions only. Evidence: `tests/group_by_truncate.rs`,
+`group-by-truncate` 3/3 on PostgreSQL, types pass.
+
+### [DONE] Tasklet H-5: orderBy and cursor on a JSON path
+
+```
+On PostgreSQL a Json field accepts orderBy: { <field>: { path: [...],
+sort: 'asc' | 'desc', nulls?: 'first' | 'last' } }, ordering by the
+jsonb value at the path (jsonb order: numbers numerically, strings
+by collation, across types null < string < number < boolean < array
+< object); a missing path is NULL. A cursor on such an ordering uses
+the same expression (the cursor condition compares order columns),
+with the primary key as tiebreak like other non-unique orderings.
+```
+
+Pre-implementation review (H-5), 2026-12-02:
+
+- Problem: ordering or keyset paging by a value inside a Json document
+  needs raw SQL.
+- Contract: rows ordered by `col #> path` (jsonb) in the given
+  direction and nulls order; a cursor page starts at the cursor row in
+  that order.
+- Layer: query schema (a `JsonPathOrderInput` shape for Json fields on
+  PostgreSQL), the orderBy extractor (`OrderByScalar` gains an optional
+  JSON path; two construction sites), the SQL order builder (the order
+  column becomes the existing `json_extract` of the column); the cursor
+  condition and the per-parent window already use the order column
+  expression.
+- Rejected: a new `OrderBy` variant (many exhaustive matches for the
+  same behaviour as a scalar ordering); ordering by the text of the
+  value (`#>>`: numbers would sort as text).
+- Validation: compiler tests (ORDER BY expression, nulls, a cursor
+  condition on the path); functional tests on PostgreSQL (numeric and
+  string values, missing paths, a cursor page, a nested ordering).
+
+Post-implementation review (H-5), 2026-12-02: engines `17ae4f3aa32`.
+`OrderByScalar` carries the path; the SQL order builder wraps the
+column in the existing `json_extract`; cursor and stable-ordering
+logic treat the ordering as nullable and non-unique. The quaint
+NULLS-spacing fix is an upstream bug with its own regression test.
+Evidence: `tests/json_order_by.rs` 3/3, `json-order-by-pg` 4/4 (numeric
+order, nulls first/last, strings, nested path, forward and backward
+cursor pages crossing into NULLs), types pass.
+
+### [ ] Tasklet H-8: findUnique on a nulls-not-distinct compound unique
+
+```
+PSL: @@unique([a, b], nullsNotDistinct: true), PostgreSQL only (a
+validation error elsewhere). Migrations render CREATE UNIQUE INDEX
+... NULLS NOT DISTINCT (PostgreSQL 15+); the differ recreates the
+index when the flag changes; the describer reads
+pg_index.indnullsnotdistinct on servers that have it and
+introspection renders the argument. The query schema makes the
+optional fields of such a compound unique input nullable, so
+findUnique / upsert / update / delete / connect accept
+{ a_b: { a: 1, b: null } }, rendered b IS NULL. A compound value
+with a null is never compacted into a findMany batch.
+```
+
+Pre-implementation review (H-8), 2026-12-02:
+
+- Problem: a compound unique with a nullable column cannot be used in
+  `findUnique` with a null value (the compound input fields are
+  non-nullable), so callers fall back to `findFirst`.
+- Contract: a null lookup is unique only if the index treats NULLs as
+  equal; PostgreSQL 15 `NULLS NOT DISTINCT` gives that guarantee. The
+  schema must say so for the client to offer it.
+- Layer: psl (argument, validation, walker), the schema engine
+  (calculator to the Postgres schema extension, describer, differ,
+  renderer, introspection), the query schema (nullable compound
+  input fields), batch compaction (refuse null compound values). The
+  filter already renders `equals: null` as `IS NULL`.
+- Rejected: allowing null in every compound unique (not unique: a
+  plain unique index allows many `(1, NULL)` rows); partial unique
+  indexes (a predicate Prisma cannot reason about); emulating
+  findUnique with findFirst in the client (hides the contract).
+- Validation: psl tests (accepted on PostgreSQL, refused elsewhere and
+  on `@@id`/`@@index`); schema-engine tests (rendered SQL, describe,
+  idempotent re-diff, flag change recreates, introspection); compiler
+  tests (`IS NULL`, no compaction); a functional test (findUnique,
+  upsert with a null member).
 
 ### [ ] Tasklets H-1 to H-12
 

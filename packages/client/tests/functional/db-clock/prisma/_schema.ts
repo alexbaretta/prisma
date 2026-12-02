@@ -23,6 +23,14 @@ model Holder {
   id     BigInt  @id @default(autoincrement())
   name   String
   tokens Token[]
+}
+
+model Stamp {
+  id        Int      @id @default(autoincrement())
+  name      String
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  seenAt    DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }`
       : `
 model Token {
