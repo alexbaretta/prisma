@@ -278,6 +278,24 @@ Post-implementation review (G-4), 2026-12-02:
 - Docs: `docs/lossless-json-fork.md`, "Relation Load Strategy Default
   and Strict Joins".
 
+### [DONE] Tasklet G-6: Publish lossless releases on latest
+
+```
+User decision (2026-12-02): "drop lossless, leave only latest". The
+fork publish script publishes lossless public releases with --tag
+latest (a --custom-dist-tag still overrides it) and no longer runs a
+dist-tag add per package, halving the npm approvals. Engine wasm
+packages are published with --tag latest. The lossless tag is no
+longer maintained; its last values stay unless the user removes them.
+```
+
+Review (G-6), 2026-12-02: npm refuses a prerelease only when the tag is
+implicit (`isDefaultTag` in npm 11's `publish.js`), so an explicit
+`--tag latest` publishes `7.10.1-lossless.N` in one command. Removed
+`getNpmDistTagAddCommand(s)` and the promotion step (otherwise dead
+code); `getLosslessPublicDistTag` returns `latest` or the custom tag,
+tested; root `scripts` tests 59/59.
+
 ### [ ] Tasklet G-5: Fork release 3 validation
 
 ```

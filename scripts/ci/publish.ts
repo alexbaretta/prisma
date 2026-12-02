@@ -16,8 +16,12 @@ import { LOSSLESS_PUBLIC_RELEASE_PACKAGES, validateLosslessPublicPackageMetadata
 
 const onlyPackages = process.env.ONLY_PACKAGES ? process.env.ONLY_PACKAGES.split(',') : null
 const skipPackages = process.env.SKIP_PACKAGES ? process.env.SKIP_PACKAGES.split(',') : null
-const LOSSLESS_PUBLIC_DIST_TAG = 'lossless'
-const LOSSLESS_PUBLIC_DEFAULT_DIST_TAG = 'latest'
+/**
+ * Lossless public releases are published straight to `latest` (one npm command and one approval per
+ * package); npm accepts a prerelease version on `latest` when the tag is given explicitly. The
+ * former `lossless` tag is no longer maintained.
+ */
+const LOSSLESS_PUBLIC_DIST_TAG = 'latest'
 export const LOSSLESS_PUBLIC_PACKAGE_NAMES = LOSSLESS_PUBLIC_RELEASE_PACKAGES.map(
   (releasePackage) => releasePackage.name,
 )
@@ -189,12 +193,9 @@ export function isAlreadyPublishedPackageError(error: unknown, packageName: stri
   )
 }
 
-export function getNpmDistTagAddCommand(packageName: string, version: string, tag: string): string {
-  return `npm dist-tag add ${packageName}@${version} ${tag} --registry=https://registry.npmjs.org/`
-}
-
-export function getNpmDistTagAddCommands(packageNames: readonly string[], version: string, tag: string): string[] {
-  return packageNames.map((packageName) => getNpmDistTagAddCommand(packageName, version, tag))
+/** The npm dist tag of a lossless public release: `latest`, unless `--custom-dist-tag` names another. */
+export function getLosslessPublicDistTag(customDistTag: string | undefined): string {
+  return customDistTag ?? LOSSLESS_PUBLIC_DIST_TAG
 }
 
 function getPublishErrorOutput(error: Error): string {
@@ -643,7 +644,7 @@ async function publish() {
 
     assertLosslessPublicPackageMetadata(packages, losslessPublicRelease)
     prismaVersion = losslessPublicRelease
-    tag = args['--custom-dist-tag'] ?? LOSSLESS_PUBLIC_DIST_TAG
+    tag = getLosslessPublicDistTag(args['--custom-dist-tag'])
   } else if (shouldUseLocalTestVersion(args, dryRun)) {
     prismaVersion = getLocalTestVersion(packages)
     tag = 'test'
@@ -730,10 +731,6 @@ Check them out at https://github.com/prisma/ecosystem-tests/actions?query=workfl
       skipAlreadyPublished: losslessPublicRelease !== undefined,
     })
 
-    if (losslessPublicRelease) {
-      await addLosslessPublicDefaultDistTags(prismaVersion, dryRun)
-    }
-
     const enginesCommitHash = getEnginesCommitHash()
     const enginesCommitInfo = await getCommitInfo('prisma-engines', enginesCommitHash)
     const prismaCommitHash = await getLatestCommitHash('.')
@@ -755,18 +752,6 @@ Check them out at https://github.com/prisma/ecosystem-tests/actions?query=workfl
         console.error(e)
       }
     }
-  }
-}
-
-async function addLosslessPublicDefaultDistTags(version: string, dryRun: boolean): Promise<void> {
-  console.log(bold(`\nPromote lossless public packages to ${LOSSLESS_PUBLIC_DEFAULT_DIST_TAG}.`))
-
-  for (const command of getNpmDistTagAddCommands(
-    LOSSLESS_PUBLIC_PACKAGE_NAMES,
-    version,
-    LOSSLESS_PUBLIC_DEFAULT_DIST_TAG,
-  )) {
-    await run('.', command, dryRun)
   }
 }
 

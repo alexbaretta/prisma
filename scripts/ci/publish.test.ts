@@ -5,8 +5,8 @@ import {
   assertLosslessPublicPackageMetadata,
   filterPublishOrderToPackages,
   getLocalTestVersion,
+  getLosslessPublicDistTag,
   getLosslessPublicPackages,
-  getNpmDistTagAddCommands,
   getPatchBranch,
   getPrismaBranch,
   getSlackReleaseFeedWebhook,
@@ -211,13 +211,9 @@ describe('lossless public publish mode', () => {
     ).toEqual([['@prisma-lossless/debug'], ['@prisma-lossless/client'], ['@prisma-lossless/cli']])
   })
 
-  test('promotes every public package to the latest dist tag', () => {
-    expect(getNpmDistTagAddCommands(LOSSLESS_PUBLIC_PACKAGE_NAMES, '7.10.1-lossless.2', 'latest')).toEqual(
-      LOSSLESS_PUBLIC_PACKAGE_NAMES.map(
-        (packageName) =>
-          `npm dist-tag add ${packageName}@7.10.1-lossless.2 latest --registry=https://registry.npmjs.org/`,
-      ),
-    )
+  test('publishes lossless public releases straight to the latest dist tag', () => {
+    expect(getLosslessPublicDistTag(undefined)).toBe('latest')
+    expect(getLosslessPublicDistTag('next')).toBe('next')
   })
 
   test('treats missing or blank Slack webhooks as optional', () => {
