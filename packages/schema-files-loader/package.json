@@ -22,7 +22,7 @@
   ],
   "sideEffects": false,
   "dependencies": {
-    "@prisma-lossless/prisma-schema-wasm": "7.10.1-lossless.4",
+    "@prisma-lossless/prisma-schema-wasm": "7.10.1-lossless.5",
     "fs-extra": "11.3.0"
   }
 }

@@ -209,7 +209,7 @@ distinct_on` and the strict json case fail before, pass after.
   without strict mode or without an explicit join); `make test-unit`
   1795/0, `make pedantic` clean. Engine commit `022826a79e8`.
 
-### [ ] Tasklet G-3: Engine release 5 and pin
+### [DONE] Tasklet G-3: Engine release 5 and pin
 
 ```
 Build query-compiler-wasm and prisma-schema-wasm 7.10.1-lossless.5
@@ -217,6 +217,25 @@ from the committed engines, test the tarballs through the local
 override, user publishes, pin in prisma (manifests,
 minimumReleaseAgeExclude, lockfile, CLI Version snapshot).
 ```
+
+Release record (G-3), 2026-12-02:
+
+- Built from `prisma-engines` `022826a79e8` (G-1, G-2; `GIT_HASH`
+  pinned, both package checks pass, every wasm file embeds the commit),
+  tested through the local override before publishing:
+  `relation-load-strategy-default` 18/18, the upstream
+  `relation-load-strategy` suites, `nested-pagination` 701/701,
+  `db-clock` 12/12, internals validation 3/3.
+- Published by the user from those tarballs with `--tag latest` only
+  (the user dropped the `lossless` tag, see G-6):
+  `@prisma-lossless/query-compiler-wasm@7.10.1-lossless.5` (shasum
+  `4094dab4...`) and `@prisma-lossless/prisma-schema-wasm@
+7.10.1-lossless.5` (`5f88d26b...`). A first attempt with `--tag
+  lossless` did not complete.
+- Pin: manifests, `minimumReleaseAgeExclude` and the lockfile move to
+  `.5` (only the two packages change, published integrity hashes); CLI
+  `Version` names `7.10.1-lossless.5 (022826a79e8...)`. Repo-root
+  `pnpm build` 44/44; CLI `Version` 2/2.
 
 ### [ ] Tasklet G-4: Functional tests and docs (TS)
 

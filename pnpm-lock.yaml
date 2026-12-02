@@ -788,8 +788,8 @@ importers:
         specifier: 7.10.1-lossless.2
         version: link:../param-graph-builder
       '@prisma-lossless/query-compiler-wasm':
-        specifier: 7.10.1-lossless.4
-        version: 7.10.1-lossless.4
+        specifier: 7.10.1-lossless.5
+        version: 7.10.1-lossless.5
       '@prisma-lossless/query-plan-executor':
         specifier: 7.10.1-lossless.2
         version: link:../query-plan-executor
@@ -1390,8 +1390,8 @@ importers:
         specifier: 7.10.1-lossless.2
         version: link:../dmmf
       '@prisma-lossless/prisma-schema-wasm':
-        specifier: 7.10.1-lossless.4
-        version: 7.10.1-lossless.4
+        specifier: 7.10.1-lossless.5
+        version: 7.10.1-lossless.5
       '@streamparser/json':
         specifier: 0.0.22
         version: 0.0.22
@@ -1579,8 +1579,8 @@ importers:
         specifier: 7.10.1-lossless.2
         version: link:../get-platform
       '@prisma-lossless/prisma-schema-wasm':
-        specifier: 7.10.1-lossless.4
-        version: 7.10.1-lossless.4
+        specifier: 7.10.1-lossless.5
+        version: 7.10.1-lossless.5
       '@prisma-lossless/schema-files-loader':
         specifier: 7.10.1-lossless.2
         version: link:../schema-files-loader
@@ -1894,8 +1894,8 @@ importers:
   packages/schema-files-loader:
     dependencies:
       '@prisma-lossless/prisma-schema-wasm':
-        specifier: 7.10.1-lossless.4
-        version: 7.10.1-lossless.4
+        specifier: 7.10.1-lossless.5
+        version: 7.10.1-lossless.5
       fs-extra:
         specifier: 11.3.0
         version: 11.3.0
@@ -3909,11 +3909,11 @@ packages:
     peerDependencies:
       prettier: '*'
 
-  '@prisma-lossless/prisma-schema-wasm@7.10.1-lossless.4':
-    resolution: {integrity: sha512-q8BtFnywqne1WcYSo2HiN/Y6T0BkgnHTpcpn/4KnlHdsRnCmPhqwyYIAl9ZdBQt3niGL9y4tCK/wnysIgEKKWw==}
+  '@prisma-lossless/prisma-schema-wasm@7.10.1-lossless.5':
+    resolution: {integrity: sha512-bEjTU8/fKlwJQ3SfQ19v3XXWxBYzCAMg2sU+6BVF/0RyunY/nUHtkNloL15hPLxbFgFftuyb48Acv3zEhAOmvg==}
 
-  '@prisma-lossless/query-compiler-wasm@7.10.1-lossless.4':
-    resolution: {integrity: sha512-EfOM4bOHWK/MT+VDPr3rW5tY0Gp23jxoNNFRsTBOQtdGvNBnowSuGXwLWlbtR8dTeuIis8lNTJwY0MOrx6HmAQ==}
+  '@prisma-lossless/query-compiler-wasm@7.10.1-lossless.5':
+    resolution: {integrity: sha512-k5lMelj2QaKlkFt5Pk4I3dMHO/qW+z2b/DSdmBaFkvf6S3JiwJaXGLQu/olga/ZYriYkQxuD9/lCcGY1cQvClQ==}
 
   '@prisma-lossless/schema-engine-darwin-arm64@7.10.1-lossless.2':
     resolution: {integrity: sha512-qNLWaThqbc4wVVfyi5uKL4tzj61m74ktvl6gMCOYaweT6s2GaqyA75bejoXSlaquHtUHEQm/sqRRiIHp9Mn4QQ==}
@@ -10871,9 +10871,9 @@ snapshots:
       make-synchronized: 0.4.2
       prettier: 3.5.3
 
-  '@prisma-lossless/prisma-schema-wasm@7.10.1-lossless.4': {}
+  '@prisma-lossless/prisma-schema-wasm@7.10.1-lossless.5': {}
 
-  '@prisma-lossless/query-compiler-wasm@7.10.1-lossless.4': {}
+  '@prisma-lossless/query-compiler-wasm@7.10.1-lossless.5': {}
 
   '@prisma-lossless/schema-engine-darwin-arm64@7.10.1-lossless.2':
     optional: true

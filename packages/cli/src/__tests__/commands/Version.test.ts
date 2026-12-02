@@ -19,7 +19,7 @@ describe('version', () => {
       Node.js                 : NODEJS_VERSION
       TypeScript              : TYPESCRIPT_VERSION
       Query Compiler          : enabled
-      PSL                     : @prisma-lossless/prisma-schema-wasm 7.10.1-lossless.4 (59eaecc065098ba70c248a4b48055cceb27c668a)
+      PSL                     : @prisma-lossless/prisma-schema-wasm 7.10.1-lossless.5 (022826a79e88bdc7f61c6853084de1de2eb3934c)
       Schema Engine           : schema-engine-cli ENGINE_VERSION (at sanitized_path/schema-engine-PLATFORM_PACKAGE/schema-engine)
       Default Engines Hash    : ENGINE_VERSION
       Studio                  : STUDIO_VERSION
