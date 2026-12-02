@@ -237,7 +237,7 @@ Release record (G-3), 2026-12-02:
   `Version` names `7.10.1-lossless.5 (022826a79e8...)`. Repo-root
   `pnpm build` 44/44; CLI `Version` 2/2.
 
-### [ ] Tasklet G-4: Functional tests and docs (TS)
+### [DONE] Tasklet G-4: Functional tests and docs (TS)
 
 ```
 Functional suite relation-load-strategy (PostgreSQL): generator
@@ -251,6 +251,32 @@ missing preview. A @db.Json distinct without orderBy under the join
 strategy returns de-duplicated rows instead of a database error.
 Document the settings in docs/lossless-json-fork.md.
 ```
+
+Post-implementation review (G-4), 2026-12-02:
+
+- Suite `relation-load-strategy-default` (PostgreSQL; matrix strict
+  `true`/`false`; generator `relationLoadStrategy = "query"`; counting
+  adapter): default query strategy (4 statements, no `LATERAL`);
+  explicit join, findUnique and findFirst four levels deep, exactly 1
+  statement with results equal to the query strategy's; negative take
+  and a native distinct stay 1 statement; a `@db.Json` distinct without
+  `orderBy` returns de-duplicated rows (non-strict) or is refused
+  (strict); top-level cursor, nested cursor, incompatible distinct and
+  many-to-many distinct are refused with no statement sent (strict) or
+  return the fallback's results (non-strict); strict mode never
+  refuses a query without an explicit join. 18/18, types pass.
+- The suite was first written into the existing upstream
+  `relation-load-strategy` directory, overwriting its committed
+  `_matrix.ts` and `prisma/_schema.ts` (a name clash, found when its
+  `supported-queries.ts` failed to load). Both were restored from git
+  and the suite moved to its own directory; the upstream suites pass
+  unchanged (33 and 15 tests).
+- internals `relationLoadStrategy.test.ts`: `validate` accepts the
+  settings and `getConfig` keeps them in the generator config; an
+  unknown value and a missing `relationJoins` preview are refused, 3/3
+  (prisma-schema-wasm `.5`).
+- Docs: `docs/lossless-json-fork.md`, "Relation Load Strategy Default
+  and Strict Joins".
 
 ### [ ] Tasklet G-5: Fork release 3 validation
 

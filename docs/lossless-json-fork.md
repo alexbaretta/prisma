@@ -166,6 +166,43 @@ client:
   fields (PostgreSQL cannot compare them) and nested reads through
   implicit many-to-many relations. Other providers are unchanged.
 
+## Relation Load Strategy Default and Strict Joins
+
+With the `relationJoins` preview feature, the client generator block can
+set the strategy of queries that do not choose one, and make an explicit
+`relationLoadStrategy: 'join'` a guarantee:
+
+```prisma
+generator client {
+  provider                   = "prisma-client"
+  previewFeatures            = ["relationJoins"]
+  relationLoadStrategy       = "query"
+  strictRelationLoadStrategy = true
+}
+```
+
+- `relationLoadStrategy` (`"query"` or `"join"`): the strategy of a query
+  without a `relationLoadStrategy` argument. Without the setting the
+  default stays `join`, as in stock Prisma. A per-query argument always
+  wins.
+- `strictRelationLoadStrategy` (default `false`): an explicit
+  `relationLoadStrategy: 'join'` runs as one SQL statement without an
+  in-memory step, or fails with an input error before any statement is
+  sent. The error names the reason and the relation path: a `cursor`
+  anywhere in the query, or a `distinct` that cannot be a `DISTINCT ON`
+  (an `orderBy` that does not start with the distinct fields, a
+  `@db.Json` or `@db.Xml` field, an implicit many-to-many relation). A
+  negative `take` is allowed. For writes with `include`, the guarantee
+  covers the read-back statement. Queries without an explicit `join` keep
+  falling back to the `query` strategy.
+- Both settings are validated by `prisma validate` and `prisma generate`:
+  other values, either setting without `relationJoins` in the same block,
+  or two client generators that disagree are errors. The schema engine
+  ignores them, so migrations are unaffected.
+- A `distinct` on a `@db.Json` or `@db.Xml` field is never sent as
+  `DISTINCT ON` (PostgreSQL cannot compare those types); it is
+  de-duplicated in the client, under both strategies.
+
 ## Single-Transaction `migrate deploy`
 
 ```sh
