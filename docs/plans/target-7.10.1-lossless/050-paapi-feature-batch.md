@@ -468,7 +468,7 @@ types on a dev wasm with a locally built schema engine
 (`PRISMA_SCHEMA_ENGINE_BINARY`). The describer query with `false`
 (servers before 15, CockroachDB) was run through psql.
 
-### [ ] Tasklet H-1: CHECK constraints in the schema
+### [DONE] Tasklet H-1: CHECK constraints in the schema
 
 ```
 PSL (PostgreSQL only): @@check(raw("<SQL boolean expression>"),
@@ -511,6 +511,101 @@ Pre-implementation review (H-1), 2026-12-02:
   added and removed, removal drops only managed checks, a hand-written
   check survives, adoption by name); introspection of managed and
   unmanaged checks.
+
+Post-implementation review (H-1), 2026-12-02: engines `86698c40920`.
+The schema owns managed checks only; hand-written ones keep upstream
+behaviour, so existing projects lose nothing on their first migration.
+Ordering lives in the step enum (drops first, adds last) and in the
+differ hook, which re-adds a table's checks around column drops
+(PostgreSQL drops constraints with their columns). Evidence: psl
+fixtures 9/9; migration tests 7/7 (the column test asserts the drop
+precedes the AlterTable and the add follows the column drop); the full
+PostgreSQL migration suite 1043/1 (the failure needs postgis, absent
+locally); introspection simple 35/35; introspection 578/6, the six
+environmental (PostgreSQL 18 view and `EXTRACT` text, the server's
+time zone, ANSI colour in an expected error); describer 33/33;
+`make test-unit` 1832/0; pedantic clean.
+
+### [ ] Tasklet H-7: groupBy over the elements of a JSON array
+
+```
+groupBy accepts unnest: { <Json field>: true } on PostgreSQL. The
+field must be in `by`; each row contributes one group member per
+element of its array (CROSS JOIN LATERAL jsonb_array_elements over
+the field, guarded so a non-array contributes nothing), and the field
+is selected and grouped as the element (a Json value). groupBy({ by:
+['tags'], unnest: { tags: true }, _count: { _all: true } }) returns
+the distinct elements across rows with their frequencies; orderBy on
+the field sorts by the element (jsonb order). Aggregates of other
+fields are over the element rows. having on an unnested field is
+refused. At most one unnested field.
+```
+
+Pre-implementation review (H-7), 2026-12-02:
+
+- Problem: the distinct values of a JSON array across rows need raw
+  SQL (`SELECT DISTINCT jsonb_array_elements_text(...)`).
+- Assumption: the peer did not answer the request for the SQL; the
+  request is taken at face value (distinct values across rows).
+- Contract: one result row per distinct element (with the other `by`
+  fields), elements compared as `jsonb`; rows without an array add
+  nothing.
+- Layer: the groupBy argument and its extractor (as `truncate`, H-3),
+  the aggregate SQL builder (a lateral join and the element column).
+  No new client operation: the generated groupBy types take the
+  argument from the DMMF.
+- Rejected: a new model action `distinctElements` (client runtime,
+  both generators and the DMMF mapping would change for one query
+  shape); `distinct` on findMany (returns records, not values);
+  text elements (`jsonb_array_elements_text` loses the JSON type of
+  numbers and booleans).
+- Validation: compiler tests (SQL, guard, refusals: not in `by`,
+  `having`, two fields, non-Json field, SQLite); a functional test
+  (distinct values, counts, ordering, rows without arrays).
+
+### [ ] Tasklet H-4: aggregates over the elements of a JSON array
+
+```
+aggregate and groupBy offer, on PostgreSQL, for Json fields:
+_elementCount: { <field>: true } (Int: the number of elements of the
+arrays, summed over the rows) and _elementSum: { <field>: true }
+(Decimal: the sum of the numeric elements, summed over the rows, as
+numeric: lossless). An optional root argument elementPath: { <field>:
+[...] } sums the value at that path inside each element (arrays of
+objects). Rows whose field is not an array count 0 and add nothing;
+an element value that is not a number (or a numeric string) fails the
+statement with PostgreSQL's cast error.
+```
+
+Pre-implementation review (H-4), 2026-12-02:
+
+- Problem: counting and summing the elements of JSON arrays needs raw
+  SQL.
+- Assumption: the peer did not answer; the request is taken at face
+  value (per-row element aggregates, then aggregated over the rows or
+  groups).
+- Contract: `_elementCount` is the total number of elements, an
+  `Int`; `_elementSum` the exact sum (`numeric`, read as `Decimal`).
+  They do not change `_count`, `_sum` or row multiplicity: each row
+  contributes a scalar subquery (`(SELECT count(*), sum(...) FROM
+jsonb_array_elements(<guarded field>))`), aggregated with `SUM`.
+- Layer: query schema (two aggregate output fields and the
+  `elementPath` argument, PostgreSQL only), `AggregationSelection`
+  (two variants), the aggregate SQL builder, the result mapping by
+  selection identifiers. Both client generators list the aggregate
+  output types by name: they gain the two new types.
+- Rejected: a lateral unnest (multiplies rows and changes the other
+  aggregates); summing as `float8` (loses precision); silently
+  skipping non-numeric elements (hides bad data).
+- Validation: compiler tests (SQL, guard, path, refusals); functional
+  tests on PostgreSQL (aggregate and groupBy, Decimal precision, empty
+  and non-array rows, the cast error); generated types.
+
+### [ ] Tasklet H-12: UNION ALL, GROUPING SETS, FILTER, percentiles
+
+Pending: the peer did not provide the queries to replace (asked
+2026-12-02). Without them there is no contract to implement; recorded
+as not done, to be specified with the peer.
 
 ### [ ] Tasklets H-1 to H-12
 

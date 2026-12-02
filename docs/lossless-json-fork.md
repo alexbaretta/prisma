@@ -411,3 +411,36 @@ await prisma.slot.findUnique({ where: { tenant_key: { tenant: 1, key: null } } }
   a `null` member is matched with `IS NULL`.
 - Only `@@unique` takes the argument; it is refused on `@@index`, on
   views and off PostgreSQL. A plain unique still refuses `null`.
+
+### `CHECK` Constraints in the Schema
+
+```prisma
+model Order {
+  id     Int    @id
+  amount Int
+  status String
+
+  @@check(raw("amount > 0"), map: "Order_amount_check")
+  @@check(raw("status IN ('open', 'closed')"), map: "Order_status_check", notValid: true)
+}
+```
+
+- `raw()` holds the SQL boolean expression; `map` names the constraint
+  and is required. Any number per model, over any columns. PostgreSQL
+  only; refused on views.
+- Migrations add `ALTER TABLE ... ADD CONSTRAINT ... CHECK (...)` (with
+  `NOT VALID` for `notValid: true`: existing rows are not checked) and
+  a comment `prisma:check <expression>` on the constraint. Do not edit
+  or remove that comment: it marks the constraint as managed and holds
+  the expression as written, which is what the next diff compares
+  (PostgreSQL rewrites the expression it stores).
+- A changed expression recreates the constraint; removing `notValid`
+  runs `VALIDATE CONSTRAINT`; removing the `@@check` drops it. A
+  migration that drops or recreates a column re-adds the table's
+  checks after the column change.
+- Checks without the comment (written by hand in a migration) are left
+  alone. Declaring one by name in a `@@check` recreates it once as
+  managed: without `notValid` that scans the table under an exclusive
+  lock.
+- Introspection renders managed checks as `@@check`; other checks keep
+  the warning comment on the model.
