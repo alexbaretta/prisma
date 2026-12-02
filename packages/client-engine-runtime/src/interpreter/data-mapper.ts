@@ -44,6 +44,9 @@ export function applyDataMap(data: Value, structure: ResultNode, enums: Record<s
     case 'field':
       return mapValue(data, '<result>', structure.fieldType, enums)
 
+    case 'tuple':
+      throw new DataMapperError(`Unexpected 'Tuple' node at the root of a data mapping`)
+
     default:
       assertNever(structure, `Invalid data mapping type: '${(structure as ResultNode).type}'`)
   }
@@ -97,43 +100,52 @@ function mapObject(
 
   const result = {}
   for (const [name, node] of getFieldEntries(fields)) {
-    switch (node.type) {
-      case 'affectedRows': {
-        throw new DataMapperError(`Unexpected 'AffectedRows' node in data mapping for field '${name}'`)
-      }
-
-      case 'object': {
-        const { serializedName, fields: nodeFields, skipNulls } = node
-        if (serializedName !== null && !Object.hasOwn(data, serializedName)) {
-          throw new DataMapperError(
-            `Missing data field (Object): '${name}'; ` + `node: ${JSON.stringify(node)}; data: ${JSON.stringify(data)}`,
-          )
-        }
-
-        const target = serializedName !== null ? data[serializedName] : data
-        result[name] = mapArrayOrObject(target, nodeFields, enums, skipNulls)
-        break
-      }
-
-      case 'field':
-        {
-          const dbName = node.dbName
-          if (Object.hasOwn(data, dbName)) {
-            result[name] = mapField(data[dbName], dbName, node.fieldType, enums)
-          } else {
-            throw new DataMapperError(
-              `Missing data field (Value): '${dbName}'; ` +
-                `node: ${JSON.stringify(node)}; data: ${JSON.stringify(data)}`,
-            )
-          }
-        }
-        break
-
-      default:
-        assertNever(node, `DataMapper: Invalid data mapping node type: '${(node as ResultNode).type}'`)
-    }
+    result[name] = mapRowNode(data, name, node, enums)
   }
   return result
+}
+
+/** Maps the value of the result field `name` from the row `data`. */
+function mapRowNode(
+  data: PrismaObject,
+  name: string,
+  node: ResultNode,
+  enums: Record<string, Record<string, string>>,
+): unknown {
+  switch (node.type) {
+    case 'affectedRows': {
+      throw new DataMapperError(`Unexpected 'AffectedRows' node in data mapping for field '${name}'`)
+    }
+
+    case 'object': {
+      const { serializedName, fields: nodeFields, skipNulls } = node
+      if (serializedName !== null && !Object.hasOwn(data, serializedName)) {
+        throw new DataMapperError(
+          `Missing data field (Object): '${name}'; ` + `node: ${JSON.stringify(node)}; data: ${JSON.stringify(data)}`,
+        )
+      }
+
+      const target = serializedName !== null ? data[serializedName] : data
+      return mapArrayOrObject(target, nodeFields, enums, skipNulls)
+    }
+
+    case 'field': {
+      const dbName = node.dbName
+      if (Object.hasOwn(data, dbName)) {
+        return mapField(data[dbName], dbName, node.fieldType, enums)
+      }
+      throw new DataMapperError(
+        `Missing data field (Value): '${dbName}'; ` + `node: ${JSON.stringify(node)}; data: ${JSON.stringify(data)}`,
+      )
+    }
+
+    // Prisma Lossless fork (H-12 P1): each element is read from the same row.
+    case 'tuple':
+      return node.elements.map((element, index) => mapRowNode(data, `${name}[${index}]`, element, enums))
+
+    default:
+      assertNever(node, `DataMapper: Invalid data mapping node type: '${(node as ResultNode).type}'`)
+  }
 }
 
 function mapField(

@@ -40,6 +40,14 @@ export type ResultNode =
       dbName: string
       fieldType: FieldType
     }
+  | {
+      /**
+       * Prisma Lossless fork (H-12 P1): an array of differently typed values read from the same row
+       * (an aggregate's `_metrics`), each mapped by its own node.
+       */
+      type: 'tuple'
+      elements: readonly ResultNode[]
+    }
 
 export type QueryPlanBinding = {
   name: string

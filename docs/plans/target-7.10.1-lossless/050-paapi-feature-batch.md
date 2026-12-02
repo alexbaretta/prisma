@@ -657,15 +657,346 @@ rerun after pinning release 6.
 
 ### [ ] Tasklet H-12: UNION ALL, GROUPING SETS, FILTER, percentiles
 
-Pending: the peer did not provide the queries to replace (asked
-2026-12-02). Without them there is no contract to implement; recorded
-as not done, to be specified with the peer.
+Decision 2026-12-02 (user): H-12a discarded (its code deleted, never
+committed); H-12c dropped; H-12b and H-12d superseded by P1 and P3.
+P1 to P3 below are proposals: no code until the user approves them.
+The uncommitted nullableElements change to the client data mapper
+(query-plan.ts, data-mapper.ts and its test, written for H-12b) is
+not used by P1 and is reverted on approval.
+
+Peer answer 2026-12-02 (names renamed by the peer; summary):
+
+- Drop: percentile_cont/interpolation, BigInt percentiles, HAVING,
+  ROLLUP/CUBE; GROUPING SETS, percentile_disc and multi-branch UNION
+  ALL are used only in a composite reporting statement PAAPI keeps as
+  raw SQL. So H-12a (built, uncommitted) and H-12c are not needed.
+- Keep: FILTER as per-aggregate conditions aligned with an array of
+  aggregates (request 4: count, an element-filtered element sum and an
+  exact scalar-JSON-path sum in one aggregate call, no grouping), and
+  one model's OR as an index-ordered UNION ALL: branch A ordered by
+  a_at, B by b_at (partial indexes), outer by COALESCE(a_at, b_at),
+  id, keyset by row comparison in where, LIMIT n+1.
+- Request 4 gaps: element sum with an element-level where; exact \_sum
+  of a scalar JSON path; row filter "some element at path P has
+  sub-path S in a list"; \_elementCount unused.
+- Request 7 gaps: unnest a path inside a Json column; filter the
+  element (prefix, > cursor in "C" order); order by it in byte order;
+  take; relation filters on the rows.
+  These broaden scope: revised tasklets wait for the user's approval.
+
+Peer review of P1-P3, 2026-12-02: all three fit in shape; required
+refinements (static type safety first):
+
+- P1: \_metrics typed as a tuple from a const metrics tuple (count:
+  bigint, never null; sum and elementSum: Decimal | null, null when no
+  row or element matches); arraySome and elementWhere take
+  { arrayPath, valuePath, in } (elements are objects; a missing key
+  does not match; several arraySome combine with AND); the call-level
+  where is the statement's WHERE, a metric's where only its FILTER;
+  numeric casts only, never float8; $dbNow() documented and tested to
+  run on the interactive transaction's connection (same now()).
+- P2: the unnested key typed string (a path of non-strings refused or
+  typed accordingly); an absent path yields no rows; gt, startsWith
+  and orderBy in "C" collation (asc only); by alone = DISTINCT; where
+  with to-one relation, JSON path equals/not JsonNull, to-many none
+  with a JSON path filter inside (exists today, to be tested).
+- P3: keysetAfter typed as a tuple from the orderBy keys (coalesce of
+  columns of one type, else refused); timestamptz keys round-trip
+  microseconds (a JS Date cannot: needs a precise cursor type); asc
+  and desc (keyset and every branch order flip together); per-branch
+  where + LIMIT, outer reorder + LIMIT; rows with both columns null
+  excluded; whether a row in two branches can appear twice is
+  documented; branch list checked against the OR branches (count and
+  order), at compile time if possible.
+
+The peer's $dbNow() refinement is met by tests already pushed:
+db-clock "H-10: $dbNow is the transaction time" (in an interactive
+transaction, $dbNow() equals now() of a raw statement in the same
+transaction and stays equal across calls) and "H-9: now() defaults"
+(createdAt of a row created in the transaction equals $dbNow()). No
+tasklet.
+
+#### [DROPPED] H-12a: Percentiles
+
+Built and tested (compiler 7/7, functional 6/6), then discarded on
+2026-12-02: PAAPI keeps percentile_disc inside a raw reporting
+statement and never uses percentile_cont. Spike finding kept: array
+aggregate columns (float8[], int8[], numeric[], text[], timestamp[])
+map through the pg adapter and the client.
+
+#### [DROPPED] H-12c: GROUPING SETS
+
+PAAPI keeps them in the raw reporting statement.
+
+#### [SUPERSEDED] H-12b: FILTER, by P1
+
+#### [SUPERSEDED] H-12d: UNION ALL of index-ordered branches, by P3
+
+#### [DONE] H-12 P1: Metrics with FILTER, and the arraySome row filter
+
+```
+PostgreSQL only; aggregate (not groupBy) gains a root argument
+metrics (a non-empty list of Metric) and the selection _metrics:
+true; one without the other is refused. _metrics is a tuple aligned
+with metrics. A Metric holds exactly one kind and an optional where:
+  { count: true, where? }                         -> bigint
+  { sum: { field, path? }, where? }               -> Decimal | null
+  { elementSum: { field, arrayPath, valuePath,
+      elementWhere? }, where? }                   -> Decimal | null
+  elementWhere: { valuePath: [String], in: [String] }
+count is never null (0 when no row matches). sum: field is a Json
+field with path (required: the scalar JSON value at the path), or an
+Int, BigInt or Decimal field (no path); Float and other column
+types are refused. A Json path sum is always numeric, never Float.
+elementSum: per row, the sum of the value at valuePath over the
+elements of the array at arrayPath whose value at
+elementWhere.valuePath is in elementWhere.in; summed over the rows.
+sum and elementSum are null when no row (or element) contributes.
+Every sum is numeric (exact, read as Decimal); a JSON number or
+numeric string is summed, any other non-null value fails the
+statement with PostgreSQL's cast error (as H-4); a missing key adds
+nothing.
+SQL: one column per metric, aliased by its index, in the one
+SELECT of the aggregate:
+  count(*) FILTER (WHERE w)
+  sum((f #>> path)::numeric) FILTER (WHERE w)
+  sum((SELECT sum((e #>> valuePath)::numeric)
+       FROM jsonb_array_elements(<guarded f #> arrayPath>) e
+       WHERE e #>> elementWhere.valuePath = ANY($in))) FILTER (...)
+FILTER is omitted without where. The call-level where is the
+statement WHERE; a metric's where is only its FILTER, built by the
+filter builder without top-level joins (relation conditions become
+subqueries). Paths and in-lists are bound as parameters. Refused
+with take, skip, cursor or orderBy (the aggregate would read rows
+through a subquery; PAAPI does not need it).
+Result: the result node gains a Tuple variant (an ordered list of
+nodes); the client data mapper maps it to an array, so count reads
+as bigint and sums as Decimal. Types: the generated metrics input
+is a non-empty tuple type, so a literal list is inferred as a tuple
+without as const, and _metrics is typed element by element
+(bigint for count, Decimal | null for the sums).
+New Json filter, in every <Model>WhereInput on PostgreSQL:
+  { arraySome: { arrayPath: [String], valuePath: [String],
+    in: [String] } }
+= EXISTS (SELECT 1 FROM jsonb_array_elements(<guarded f #>
+arrayPath>) e WHERE e #>> valuePath = ANY($in)). A non-array or
+missing array, or a missing key, does not match; NOT inverts;
+several combine with AND: [...]; refused together with path.
+```
+
+Pre-implementation review (P1), 2026-12-02:
+
+- Problem: request 4 (count, an element-filtered element sum and an
+  exact JSON-path sum in one statement, rows filtered by an element
+  condition) and request 12 FILTER need raw SQL.
+- Contract: one aggregate call returns a tuple aligned with metrics,
+  each element exactly typed (bigint, Decimal | null); no float8
+  anywhere; nothing changes for calls without metrics.
+- Layer: query schema (the argument, the selection, the Json filter
+  field; PostgreSQL only), query-structure (a Metrics selection), the
+  aggregate SQL builder, the filter visitor (arraySome), the result
+  node (Tuple) and the client data mapper, Result.ts, both
+  generators (the tuple input type, the \_metrics output type).
+- Rejected: one ARRAY[m1, m2, ..]::numeric[] column (the H-12b
+  draft): count would read as Decimal, not bigint, and null elements
+  need a special list mode; one column per kind of aggregate keyed
+  by user labels (the query schema is static); groupBy support (not
+  requested); float8 sums (lose digits).
+- Departures from the peer-reviewed shape, accepted by the peer on
+  2026-12-02: elementWhere has no arrayPath (it filters the elements
+  of elementSum's own array); sum of a Float column is refused; take,
+  skip, cursor and orderBy are refused with metrics. The peer's
+  summed values are JSON numbers only; the (#>> path)::numeric cast
+  stays, so exactness never goes through float8.
+- Acceptance: the request 4 statement as one aggregate call returns
+  exact results (a sum beyond float8 precision, a bigint count);
+  nulls and empty arrays as specified; every refusal above has a
+  test; the generated types infer the tuple (a types test fails on
+  a wrong element type).
+- Validation: compiler tests (SQL per kind, FILTER, arraySome,
+  refusals); the client data mapper test for Tuple; a functional
+  suite metrics-pg with types; make test-unit, pedantic; repo-root
+  build.
+
+Post-implementation review (P1), 2026-12-02: with metrics the
+aggregate is one SELECT over the model's table (the call's where as
+its WHERE, no sub-query), each metric <aggregate> FILTER (WHERE ..)
+with its where built without top-level joins; every sum is numeric.
+\_metrics is a new Tuple result node (Rust and the client data mapper,
+which maps each element from the same row by its own type: BigInt,
+Decimal). arraySome is a JsonTargetType carrying the value path, the
+array path being the filter's JSON path, so the existing path, guard
+and NOT handling apply unchanged. No existing plan or result changes
+without the new inputs. Subproblems found during validation:
+
+- The client runtime wraps aggregate keys into nested selections;
+  \_metrics is scalar, so it gets its own key list (aggregateMap.ts).
+- The client treats the plan as deep-readonly: Tuple elements are a
+  readonly array (the client failed to typecheck before).
+- The generated-type check failed for a counted metric with a where
+  (typed Decimal): the element inferred from the literal does not
+  satisfy { count: unknown } structurally; MetricsResult now keys on
+  'count' extends keyof element (fails before, passes after).
+- An aggregate with metrics and no selection is refused by the
+  client's empty-select check first; the test selects \_count.
+  Evidence: quaint doctests; compiler tests 6/6 (tests/metrics.rs);
+  make test-unit (dmmf odoo snapshot and prisma-fmt get_dmmf snapshot
+  updated: additions only) and pedantic clean; data-mapper tests 3/3;
+  metrics-pg 6/6 with prisma-client-js and prisma-client-ts, generated
+  types pass for both; json-elements-pg 5/5 and json-filters-pg 4/4
+  unchanged; repo-root pnpm build 44/44.
+
+#### [ ] H-12 P2: groupBy over the strings at a JSON path
+
+```
+PostgreSQL only; groupBy unnest also takes
+  unnest: { <Json field>: { path: [String],
+    where?: { startsWith?: String, gt?: String } } }
+(the H-7 form unnest: { field: true } is unchanged). The array at
+path in each row is unnested (jsonb_array_elements over the guarded
+value at path); the group key is the text of a JSON string element,
+a String. Any other element, JSON null included, fails the statement:
+the key is CASE jsonb_typeof(e) WHEN 'string' THEN e #>> '{}' ELSE
+a deliberately failing cast of a message naming the element and the
+path END, so the error names the bad element. where filters the
+elements: starts_with(k, $p) and
+k COLLATE "C" > $gt, bound as parameters. orderBy { <field>: 'asc' }
+sorts by k COLLATE "C" (byte order); 'desc' is refused for the path
+form. take, skip and the row where (relation filters, Json filters,
+to-many none with a Json filter inside) work as in any groupBy; by
+alone with no aggregate returns the distinct elements. A row whose
+path is absent, null or not an array contributes nothing. The
+generated GroupByPayload types the field as string for the path
+form (both generators).
+```
+
+Decided by the peer, 2026-12-02 (its tags are validated as arrays of
+unique strings, so anything else is corruption): a non-string element
+fails the statement, not coerced to text; a JSON null element fails
+too (the peer's preference), so the key stays string.
+
+Pre-implementation review (P2), 2026-12-02:
+
+- Problem: request 7 (distinct strings inside a Json column, paged
+  by prefix and cursor in byte order) needs raw SQL; H-7 unnests
+  only a whole column and sorts in jsonb order.
+- Contract: one result row per distinct element text; the order and
+  the gt cursor agree byte for byte ("C" collation), so paging with
+  gt and take never skips or repeats an element.
+- Layer: the groupBy unnest argument and its extractor (the H-7
+  GroupByTransform), the aggregate SQL builder, both generators
+  (the payload key type).
+- Rejected: the H-7 element as key (jsonb order is not byte order
+  and the key would be Json, not string); jsonb_array_elements_text
+  (coerces numbers and booleans to text, hiding corruption); skipping
+  non-string elements (silent);
+  the database collation (differs from byte order, breaks the
+  cursor); desc order (not requested; doubles the cursor rules).
+- Acceptance: paging a Json column's strings with startsWith, gt and
+  take returns every distinct element once, in byte order (a test
+  with mixed case, accents and digits); absent and non-array paths
+  add nothing; a number, object or null element fails the statement
+  with an error naming it; the row filters listed above work; the
+  payload key is typed string.
+- Validation: compiler tests (SQL, collation, refusals: desc,
+  having on the field, two unnested fields, SQLite); functional
+  tests in json-elements-pg with types; make test-unit, pedantic;
+  repo-root build.
+
+#### [ ] H-12 P3: OR as a UNION ALL of index-ordered branches
+
+```
+PostgreSQL only; findMany gains
+- an orderBy entry { _coalesce: { fields: [f1, f2, ..], sort } }
+  (fields of one scalar type, else refused) sorting by
+  COALESCE(f1, f2, ..); rows where every field is null are excluded
+  when it is used (an IS NOT NULL condition is added);
+- keysetAfter: a tuple of the orderBy key values in their client
+  types (DateTime as Date), typed from the call's orderBy; adds
+  (k1, k2, ..) > ($1, $2, ..) to the where (< when the keys sort
+  desc; mixed directions are refused); refused with cursor and skip,
+  and refused when a DateTime key column holds more than millisecond
+  precision (Timestamp(p) or Timestamptz(p) with p > 3), since a Date
+  cannot carry it; asc and desc are both supported;
+- orStrategy: { union: [{ orderBy }, ..] }: the root where must hold
+  an OR with exactly that many branches, matched in order; checked
+  when the query is built (the error is thrown before any SQL), and
+  typed as a tuple of the OR tuple's length where the generated types
+  can express it; branch k is SELECT pk FROM t WHERE common AND or_k AND
+  keyset ORDER BY <branch k orderBy> LIMIT take; the statement keeps
+  its root ORDER BY, LIMIT take, select and include, with the filter
+  pk IN (SELECT pk FROM (b1 UNION ALL b2 ..) u), a row-value IN for
+  a compound primary key. IN removes a row that two branches return:
+  no row appears twice. Refused: no take
+  or a negative take, cursor, skip, distinct.
+Precondition owned by the caller and documented: each branch's
+orderBy sorts that branch's rows exactly as the root orderBy does
+(e.g. root COALESCE(a_at, b_at), id; branch A where a_at IS NOT
+NULL ordered by a_at, id; branch B where a_at IS NULL AND b_at IS
+NOT NULL ordered by b_at, id). It cannot be checked when the query
+is built; a violation can drop or misorder rows silently.
+```
+
+Decided by the peer, 2026-12-02: the caller-owned precondition is
+accepted. Its query: root (COALESCE(a_at, b_at), attempt_id); branch
+A scope = $s AND a_at IS NOT NULL ordered by (a_at, attempt_id) on a
+partial index; branch B the same on b_at, which meets the
+precondition through the table's CHECK num_nonnulls(a_at, b_at) <= 1
+(the peer may add a redundant a_at IS NULL). The window columns are
+timestamptz(3): a Date cursor is exact, so the \_keyset selection of
+the earlier draft is dropped. A typed lossless timestamp value (the
+peer's preference over a string) does not exist in the fork and is
+not part of P3.
+
+Pre-implementation review (P3), 2026-12-02:
+
+- Problem: request 12 (one model's OR paged by a coalesced timestamp
+  with an index per branch) needs raw SQL; a plain OR cannot use the
+  partial indexes and sorts the whole match.
+- Contract: the result equals findMany with the plain OR, ordered by
+  the root orderBy, take rows after keysetAfter, whenever the
+  precondition holds; the last row's keys, passed back as
+  keysetAfter, return the next page with no row skipped or repeated
+  (millisecond columns; finer columns are refused).
+- Layer: query schema (orderBy entry, selection, arguments;
+  PostgreSQL only), query-structure (a Filter variant for the union,
+  as H-12d), the filter builder and read builder, Result.ts and both
+  generators (the keyset and branch tuple types).
+- Rejected: a Date cursor on columns finer than milliseconds
+  (refused instead: it would skip or repeat rows); a \_keyset
+  selection with string timestamps (not needed at millisecond
+  precision, one more name); an opaque string token (not typed,
+  the peer asked for a typed tuple); rewriting every OR (changes
+  existing plans); disjoint branches with NOT (b1) (wrong with NULL
+  conditions); an outer UNION ALL without IN (duplicates).
+- Departures from the peer-reviewed shape, accepted by the peer on
+  2026-12-02: IN instead of a bare outer reorder (no duplicates);
+  the branch count always checked when the query is built, typed as
+  a tuple only where feasible; keysets on DateTime columns finer than
+  milliseconds refused.
+- Acceptance: paging a seeded table through every page with the
+  union returns exactly the rows of the plain OR in the same order,
+  for asc and desc, with keys that differ only in milliseconds, a
+  compound primary key and a row matching both branches; EXPLAIN
+  shows each partial index used; refusals tested; types infer the
+  keyset tuple.
+- Validation: compiler tests (SQL, refusals); a functional suite
+  or-union-pg with types; make test-unit, pedantic; repo-root build.
+
+#### New public names (for the user to confirm before H-R)
+
+metrics, \_metrics, count, sum, elementSum, arrayPath, valuePath,
+elementWhere, in, arraySome (P1); unnest { path, where: { startsWith,
+gt } } (P2); \_coalesce { fields, sort }, keysetAfter, orStrategy
+{ union } (P3).
+
+Order: P1, P2, P3; one commit each (engines and prisma), with tests.
 
 ### [ ] Tasklets H-1 to H-12
 
 Each request gets its own pre-implementation review here before its
 code, in this order (smallest blast radius first): H-11, H-10, H-9,
-H-2, H-6, H-8, H-3, H-5, H-4, H-7, H-1, H-12.
+H-2, H-6, H-8, H-3, H-5, H-4, H-7, H-1, H-12 (a to d).
 
 ### [ ] Tasklet H-R: Releases
 
@@ -675,3 +1006,9 @@ H-8 change migrations, schema-engine binaries built by the fork's CI
 workflow; fork release; repo-root build and test with the recorded
 exceptions; publish dry run; user publishes.
 ```
+
+H-12 effect on H-R: with H-12a discarded, the wasm release 6
+tarballs (1ba75fb3425) match the engines head again; they are rebuilt
+from the final head only if P1 to P3 land (the Version.test.ts PSL
+line takes that commit). H-12 stays out of psl and schema-engine, so
+the schema-engine build at 845462a8253 stays valid.

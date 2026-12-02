@@ -177,3 +177,17 @@ function wrapWithAtLeast(body: string, input: DMMF.InputType) {
 
   return body
 }
+
+/**
+ * Prisma Lossless fork (H-12 P1): a list argument typed as a non-empty readonly tuple of its element
+ * type, so a literal list is inferred element by element (aggregate `metrics`).
+ */
+export function nonEmptyTupleInputField(field: DMMF.SchemaArg, context: GenerateContext, comment: string): string {
+  const element = ts.stringify(
+    buildAllFieldTypes(
+      field.inputTypes.map((type) => ({ ...type, isList: false })),
+      context,
+    ),
+  )
+  return `/**\n * ${comment}\n */\n${field.name}?: readonly [${element}, ...${element}[]]`
+}

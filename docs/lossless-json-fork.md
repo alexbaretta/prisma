@@ -486,3 +486,63 @@ await prisma.order.aggregate({
 - They do not multiply rows: `_count` and the other aggregates of the
   same query are unchanged. Available in `aggregate` and `groupBy`
   (per group). A row whose field is not an array contributes nothing.
+
+### Metrics: Filtered Aggregates in One Statement
+
+```ts
+const { _metrics } = await prisma.attempt.aggregate({
+  where: { scopeId: 's' },
+  metrics: [
+    { count: true },
+    { count: true, where: { doc: { path: ['state'], equals: 'paid' } } },
+    { sum: { field: 'doc', path: ['total'] } },
+    {
+      elementSum: {
+        field: 'doc',
+        arrayPath: ['lines'],
+        valuePath: ['quantity'],
+        elementWhere: { valuePath: ['source', 'item_id'], in: ['a', 'b'] },
+      },
+    },
+  ],
+  _metrics: true,
+})
+// _metrics: [bigint, bigint, Decimal | null, Decimal | null]
+```
+
+- `aggregate` only, PostgreSQL only. `metrics` and `_metrics: true` go
+  together; `metrics` is not empty and cannot be combined with `take`,
+  `skip`, `cursor` or `orderBy`.
+- One `SELECT` over the rows of the call's `where`; each metric is
+  `<aggregate> FILTER (WHERE <its where>)`. A metric's `where` is a
+  `<Model>WhereInput`; its relation conditions become subqueries.
+- `_metrics` is a tuple aligned with `metrics`, typed element by
+  element from a literal list: `count` is a `bigint` (0 when no row
+  matches), `sum` and `elementSum` are `Decimal | null` (null when no
+  row or element contributes).
+- `sum`: an `Int`, `BigInt` or `Decimal` field, or the scalar value at
+  `path` of a `Json` field (`path` is required there). `Float` fields
+  are not offered. Sums are `numeric`, never `float8`.
+- `elementSum`: per row, the sum of the value at `valuePath` over the
+  elements of the array at `arrayPath` (`[]`: the field itself), only
+  the elements whose text at `elementWhere.valuePath` is in
+  `elementWhere.in`; then summed over the rows. A value that is not an
+  array contributes nothing; a missing key adds nothing.
+- A JSON value that is neither a number nor a numeric string fails the
+  statement with PostgreSQL's cast error: it is never skipped.
+
+### `arraySome`: Rows by a Value Inside JSON Array Elements
+
+```ts
+await prisma.attempt.findMany({
+  where: { doc: { arraySome: { arrayPath: ['lines'], valuePath: ['source', 'item_id'], in: ['a', 'b'] } } },
+})
+```
+
+- PostgreSQL only. Matches rows whose array at `arrayPath` has an
+  element whose text at `valuePath` is in `in` (not empty). A missing
+  or non-array value, or a missing key, does not match.
+- `arrayPath` replaces `path`: the two are refused together. Several
+  `arraySome` conditions combine with `AND`.
+- Under `NOT`, as `array_element_contains`: arrays without such an
+  element match; values that are not arrays match neither.

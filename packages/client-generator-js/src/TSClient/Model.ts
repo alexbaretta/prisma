@@ -40,7 +40,7 @@ import { TAB_SIZE } from './constants'
 import type { Generable } from './Generable'
 import { GenerateContext } from './GenerateContext'
 import { getArgFieldJSDoc, getMethodJSDoc, getMethodJSDocBody, wrapComment } from './helpers'
-import { InputType } from './Input'
+import { InputType, nonEmptyTupleInputField } from './Input'
 import { ModelFieldRefs } from './ModelFieldRefs'
 import { buildOutputType } from './Output'
 import { buildModelPayload } from './Payload'
@@ -312,6 +312,14 @@ export type ${aggregateArgsName}<ExtArgs extends $Extensions.InternalArgs = $Ext
 ${indent(
   aggregateRootField.args
     .map((arg) => {
+      // Prisma Lossless fork (H-12 P1): a non-empty tuple, so `_metrics` is typed element by element.
+      if (arg.name === 'metrics') {
+        return nonEmptyTupleInputField(
+          arg,
+          this.context,
+          'The metrics computed in one SELECT, returned in `_metrics` in this order (PostgreSQL).',
+        )
+      }
       const updatedArg = { ...arg, comment: getArgFieldJSDoc(this.type, DMMF.ModelAction.aggregate, arg) }
       return new InputField(updatedArg, this.context).toTS()
     })
@@ -322,6 +330,9 @@ ${indent(
         data += comment ? wrapComment(comment) + '\n' : ''
         if (f.name === '_count' || f.name === 'count') {
           data += `${f.name}?: true | ${getCountAggregateInputName(model.name)}`
+        } else if (f.name === '_metrics') {
+          // Prisma Lossless fork (H-12 P1): a scalar selection, paired with `metrics`.
+          data += `${f.name}?: true`
         } else {
           data += `${f.name}?: ${getAggregateInputType(f.outputType.type)}`
         }
@@ -338,6 +349,8 @@ export type ${getAggregateGetName(model.name)}<T extends ${getAggregateArgsName(
     ? T[P] extends true
       ? number
       : GetScalarType<T[P], ${aggregateName}[P]>
+    : P extends '_metrics'
+    ? T extends { metrics: infer M } ? $Result.MetricsResult<M> : never
     : GetScalarType<T[P], ${aggregateName}[P]>
 }`
   }

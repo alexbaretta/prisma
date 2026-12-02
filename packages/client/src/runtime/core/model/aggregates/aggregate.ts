@@ -1,6 +1,6 @@
 import type { UserArgs } from '../../request/UserArgs'
 import type { ModelAction } from '../applyModel'
-import { aggregateMap } from './utils/aggregateMap'
+import { aggregateMap, scalarAggregateMap } from './utils/aggregateMap'
 
 /**
  * Transforms the `userArgs` for the `.aggregate` shorthand. It is an API sugar
@@ -18,6 +18,8 @@ export function desugarUserArgs(args: UserArgs = {}) {
       if (aggregateMap[key] !== undefined) {
         // if it's an aggregate, we re-wrap into select
         aggregateArgs['select']![key] = { select: value }
+      } else if (scalarAggregateMap[key] !== undefined) {
+        aggregateArgs['select']![key] = value
       } else {
         aggregateArgs[key] = value // or leave it alone
       }

@@ -85,13 +85,26 @@ export type OmitValue<Omit, Key> = Key extends keyof Omit ? Omit[Key] : false
 export type GetCountResult<A> = A extends { select: infer S } ? (S extends true ? number : Count<S>) : number
 
 // Prisma Lossless fork (H-4): `_elementCount` and `_elementSum` over JSON array elements (PostgreSQL).
-export type Aggregate = '_count' | '_max' | '_min' | '_avg' | '_sum' | '_elementCount' | '_elementSum'
+// Prisma Lossless fork (H-12 P1): `_metrics`, aligned with the `metrics` argument (PostgreSQL).
+export type Aggregate = '_count' | '_max' | '_min' | '_avg' | '_sum' | '_elementCount' | '_elementSum' | '_metrics'
+
+/**
+ * Prisma Lossless fork (H-12 P1): the `_metrics` tuple of an aggregate call, element by element from
+ * its `metrics` tuple: `bigint` for a count (never null), `Decimal | null` for a sum.
+ */
+export type MetricsResult<M> = M extends readonly unknown[]
+  ? // Keyed on the element's keys: an element inferred from a literal with a `where` does not
+    // structurally satisfy `{ count: unknown }` in the generated client's inference.
+    { -readonly [I in keyof M]: 'count' extends keyof M[I] ? bigint : Decimal | null }
+  : never
 
 // prettier-ignore
 export type GetAggregateResult<P extends OperationPayload, A> = {
   [K in keyof A as K extends Aggregate ? K : never]:
     K extends '_count'
     ? A[K] extends true ? number : Count<A[K]>
+    : K extends '_metrics'
+    ? A extends { metrics: infer M } ? MetricsResult<M> : never
     : K extends '_elementCount'
     ? { [J in keyof A[K] & string]: number }
     : K extends '_elementSum'
