@@ -130,7 +130,23 @@ function queryRawDefinition(context: GenerateContext) {
    *
    * Read more in our [docs](https://pris.ly/d/raw-queries).
    */
-  $queryRawUnsafe<T = unknown>(query: string, ...values: any[]): Prisma.PrismaPromise<T>;`
+  $queryRawUnsafe<T = unknown>(query: string, ...values: any[]): Prisma.PrismaPromise<T>;
+
+  /**
+   * Prisma Lossless fork: the transaction's time on the database server (PostgreSQL \`now()\`).
+   * Outside an interactive transaction, the start time of its own statement. PostgreSQL only.
+   * @example
+   * \`\`\`
+   * await prisma.$transaction(async (tx) => { const startedAt = await tx.$dbNow() })
+   * \`\`\`
+   */
+  $dbNow(): Prisma.PrismaPromise<Date>;
+
+  /**
+   * Prisma Lossless fork: the database server's clock when the statement runs (PostgreSQL
+   * \`clock_timestamp()\`, the clock of \`Prisma.dbClock()\`). PostgreSQL only.
+   */
+  $dbClock(): Prisma.PrismaPromise<Date>;`
 }
 
 function executeRawDefinition(context: GenerateContext) {

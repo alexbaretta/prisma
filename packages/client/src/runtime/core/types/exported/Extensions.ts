@@ -318,6 +318,10 @@ export type DynamicClientExtensionThisBuiltin<
   ): Promise<R>
   $disconnect(): Promise<void>
   $connect(): Promise<void>
+  /** Prisma Lossless fork (H-10): the transaction's database time (`now()`). PostgreSQL only. */
+  $dbNow(): PrismaPromise<Date>
+  /** Prisma Lossless fork (H-10): the database clock (`clock_timestamp()`). PostgreSQL only. */
+  $dbClock(): PrismaPromise<Date>
 }
 
 /** $extends, defineExtension */

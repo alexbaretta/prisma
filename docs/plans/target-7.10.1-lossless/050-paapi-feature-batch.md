@@ -126,6 +126,85 @@ afterwards; with `--single-transaction`; an unknown name creates not
 even the history table); the single-transaction suite still passes;
 migrate build passes.
 
+### [DONE] Tasklet H-10: Database time as a value
+
+```
+prisma.$dbNow() returns the transaction's database time (PostgreSQL
+now()) and prisma.$dbClock() the clock when the statement runs
+(clock_timestamp(), the clock of Prisma.dbClock()), both as a Date;
+on an interactive transaction client they run on its connection, in
+a batch transaction they share it. Other providers refuse them. Typed
+on PrismaClient (both generators) and on extended clients.
+```
+
+Pre-implementation review (H-10), 2026-12-02:
+
+- Problem: the transaction's database time can only be read with raw
+  SQL.
+- Contract: a `Date` equal to PostgreSQL's `now()` (stable within a
+  transaction) or `clock_timestamp()` on the connection of the caller's
+  transaction.
+- Layer: the client runtime, on the existing raw-query path
+  (`$queryRawInternal`), so transactions, batches, extensions and the
+  adapter's time-zone handling (F-2) apply unchanged; typings in both
+  generators' `PrismaClient` and in `DynamicClientExtensionThisBuiltin`.
+- Rejected: a new protocol action or engine operation (the raw path
+  already carries it); reading the time in the client.
+- Validation: functional tests on PostgreSQL (stable within an
+  interactive transaction and equal to raw `now()`, the clock advancing
+  after `pg_sleep`, a batch sharing one time, plain and extended
+  clients) and the SQLite refusal; types for both providers.
+
+Post-implementation review (H-10), 2026-12-02: `$dbNow()` and
+`$dbClock()` in `getPrismaClient.ts` (`_readDbTime` over
+`$queryRawInternal` with `SELECT now()` / `SELECT clock_timestamp()`,
+refusing non-PostgreSQL providers with a validation error); typed in
+both generators' `PrismaClient` and in
+`DynamicClientExtensionThisBuiltin`; not on the interactive-transaction
+deny list, so transaction clients have them. Evidence: `db-clock`
+14/14 on PostgreSQL (new: stable within an interactive transaction and
+equal to raw `now()`, the clock 150+ ms later after `pg_sleep(0.2)`, a
+batch sharing one time, plain and extended clients) and 2/2 on SQLite
+(refusal); types for both providers; generators 50 and 21, client 716
+/ 1 skipped.
+
+### [ ] Tasklet H-9: @default(now()) and @updatedAt by the database
+
+```
+On PostgreSQL the now() value generator of @default(now()) and
+@updatedAt is rendered in SQL as now() (the transaction time, the
+time of a column DEFAULT CURRENT_TIMESTAMP): bare for timestamptz
+columns, now() AT TIME ZONE 'UTC' for Prisma's UTC timestamp columns
+(and date/time). The compiler no longer binds it to a value the
+client generates. Inserts (create, createMany, upsert, nested) and
+updates alike; RETURNING gives the stored value. Other providers keep
+the client-generated value.
+```
+
+Pre-implementation review (H-9), 2026-12-02:
+
+- Problem: `@default(now())` and `@updatedAt` are filled from the
+  application clock: `request_now` is `PrismaValue::generator_now()`,
+  bound by the compiler (`translate/query.rs`) to the client runtime's
+  `NowGenerator` (`new Date()`).
+- Contract (peer request 9): the database fills these timestamps. One
+  instant per transaction, as `DEFAULT CURRENT_TIMESTAMP`, so
+  `createdAt` and `updatedAt` of one create stay equal.
+- Layer: the SQL builder renders the generator for PostgreSQL (as it
+  renders the clock of feature A); quaint's `DbClock` gains a
+  transaction-time instant rendered `now()` (no statement CTE); the
+  compiler leaves `now` generator calls in the write for PostgreSQL.
+- Rejected: omitting the column so the column `DEFAULT` applies (a
+  column without a default would fail, and `@updatedAt` has no
+  default); `clock_timestamp()` (a different instant per statement and
+  per row); doing only `@default(now())` (a create would then get
+  `createdAt` from the database and `updatedAt` from the client).
+- Validation: compiler snapshots (create, update, upsert, createMany);
+  functional tests on PostgreSQL (values equal to the transaction's
+  `now()`, independent of a skewed client clock, on `timestamptz` and
+  `timestamp(3)` columns, createdAt equal to updatedAt on create);
+  SQLite unchanged.
+
 ### [ ] Tasklets H-1 to H-12
 
 Each request gets its own pre-implementation review here before its

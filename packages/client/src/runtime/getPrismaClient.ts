@@ -766,6 +766,38 @@ Or read our docs at https://www.prisma.io/docs/concepts/components/prisma-client
     }
 
     /**
+     * Prisma Lossless fork (H-10): the transaction's time on the database server (PostgreSQL
+     * `now()`), as a `Date`. Outside an interactive transaction, the start time of its own
+     * statement. PostgreSQL only.
+     */
+    $dbNow() {
+      return this._readDbTime('$dbNow', 'now()')
+    }
+
+    /**
+     * Prisma Lossless fork (H-10): the database server's clock when the statement runs (PostgreSQL
+     * `clock_timestamp()`, the clock of `Prisma.dbClock()`), as a `Date`. PostgreSQL only.
+     */
+    $dbClock() {
+      return this._readDbTime('$dbClock', 'clock_timestamp()')
+    }
+
+    _readDbTime(clientMethod: '$dbNow' | '$dbClock', expression: 'now()' | 'clock_timestamp()') {
+      return this._createPrismaPromise(async (transaction) => {
+        if (this._activeProvider !== 'postgresql') {
+          throw new PrismaClientValidationError(
+            `\`${clientMethod}()\` is supported only on PostgreSQL, not on ${this._activeProvider}.`,
+            { clientVersion: this._clientVersion },
+          )
+        }
+        const rows = (await this.$queryRawInternal(transaction, clientMethod, [`SELECT ${expression} AS "time"`])) as {
+          time: Date
+        }[]
+        return rows[0].time
+      })
+    }
+
+    /**
      * Execute a batch of requests in a transaction
      * @param requests
      * @param options

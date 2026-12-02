@@ -329,6 +329,32 @@ testMatrix.setupTestSuite(
         expect(deleted.count).toBe(1)
       })
 
+      test('H-10: $dbNow is the transaction time, $dbClock the running clock', async () => {
+        const [startedAt, first, later, clock, sqlNow] = await prisma.$transaction(async (tx) => {
+          const [{ now }] = await tx.$queryRawUnsafe<{ now: Date }[]>('SELECT now() AS "now"')
+          const first = await tx.$dbNow()
+          await tx.$executeRawUnsafe('SELECT pg_sleep(0.2)')
+          return [now, first, await tx.$dbNow(), await tx.$dbClock(), await tx.$dbNow()] as const
+        })
+
+        expect(first).toBeInstanceOf(Date)
+        expect(first.getTime()).toBe(startedAt.getTime())
+        expect(later.getTime()).toBe(first.getTime())
+        expect(sqlNow.getTime()).toBe(first.getTime())
+        expect(clock.getTime() - first.getTime()).toBeGreaterThanOrEqual(150)
+      })
+
+      test('H-10: a batch shares one transaction time; plain and extended clients work', async () => {
+        const [a, b] = await prisma.$transaction([prisma.$dbNow(), prisma.$dbNow()])
+        expect(a.getTime()).toBe(b.getTime())
+
+        const before = Date.now()
+        const clock = await prisma.$extends({}).$dbClock()
+        // Same machine: the database clock is within a few seconds of the client's.
+        expect(Math.abs(clock.getTime() - before)).toBeLessThan(5_000)
+        expect(await prisma.$dbNow()).toBeInstanceOf(Date)
+      })
+
       test('the clock survives the argument copy made for query extensions', async () => {
         const extended = prisma.$extends({
           query: { token: { findMany: ({ args, query }) => query(args) } },
@@ -357,6 +383,11 @@ testMatrix.setupTestSuite(
     })
 
     describeIf(provider === Providers.SQLITE)('SQLite', () => {
+      test('H-10: $dbNow and $dbClock are refused', async () => {
+        await expect(prisma.$dbNow()).rejects.toThrow('`$dbNow()` is supported only on PostgreSQL, not on sqlite.')
+        await expect(prisma.$dbClock()).rejects.toThrow('`$dbClock()` is supported only on PostgreSQL, not on sqlite.')
+      })
+
       test('the clock is refused at query build time', async () => {
         await expect(prisma.token.findMany({ where: { expiresAt: { gt: Prisma.dbClock() } } })).rejects.toThrow(
           'supported only on PostgreSQL',
