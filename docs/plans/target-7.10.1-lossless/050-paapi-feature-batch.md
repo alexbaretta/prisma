@@ -625,6 +625,36 @@ for a non-numeric element); `json-elements-pg` 5/5 and types (the
 generated client declares the new types); `make test-unit` 1839/0;
 pedantic clean.
 
+### [DONE] Tasklet H-F1: PostgreSQL-only checks without a datasource
+
+Pre-implementation review (H-F1), 2026-12-02:
+
+- Problem: the repo-root gate found `getDMMF` of a schema without a
+  datasource panicking (`empty_connector.rs: unreachable`): the
+  PostgreSQL-only checks of H-2, H-3, H-4, H-5 and H-7 in the query
+  schema, and of H-1 and H-8 in psl validation, call
+  `connector.flavour()`, which the empty connector (no datasource)
+  does not implement.
+- Contract: without a datasource the schema has no PostgreSQL
+  features and validation and the DMMF never panic.
+- Layer: psl's `Connector` gains `is_postgres()` (default: the
+  flavour is Postgres; the empty connector answers false); the fork's
+  checks use it.
+- Rejected: implementing `flavour()` on the empty connector (it has
+  no flavour; upstream relies on the panic elsewhere); catching the
+  panic in the DMMF caller (hides it).
+- Validation: a DMMF test and a psl test without a datasource that
+  panic before the fix; the internals getDMMF tests.
+
+Post-implementation review (H-F1), 2026-12-02: engines `845462a8253`.
+The empty connector answers the question instead of the callers
+guarding it; the fork's checks ask `is_postgres()`. Evidence: the DMMF
+test and two psl fixtures panicked before the fix and pass after; psl
+validation 232/232; `make test-unit` 1842/0; pedantic clean. The
+schema-engine CI build and the wasm release 6 are rebuilt from this
+commit. The internals getDMMF "simple model, no datasource" test is
+rerun after pinning release 6.
+
 ### [ ] Tasklet H-12: UNION ALL, GROUPING SETS, FILTER, percentiles
 
 Pending: the peer did not provide the queries to replace (asked
