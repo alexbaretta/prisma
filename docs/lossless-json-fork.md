@@ -284,3 +284,130 @@ await prisma.$transaction([prisma.record.findMany(), prisma.record.count()], {
 - A batch `$transaction` that sets either option always runs in a
   transaction, even when Prisma would otherwise run its single query
   without one.
+
+## PostgreSQL Extensions (Batch H)
+
+PostgreSQL-only additions. Other providers do not offer the new inputs
+(the client types and the query validation refuse them), and the new
+schema arguments are schema validation errors there.
+
+### `migrate deploy --to`
+
+```sh
+prisma-lossless migrate deploy --to 20261201120000_add_orders
+```
+
+Applies the pending migrations up to and including the named one, in
+order, and stops. A name that is not in the migrations directory is
+refused before anything is applied, listing the available names. It
+combines with `--single-transaction`.
+
+### Database Time as a Value
+
+`prisma.$dbNow()` returns the database's `now()`: the transaction
+start time, the value of `DEFAULT CURRENT_TIMESTAMP` in the same
+transaction. `prisma.$dbClock()` returns `clock_timestamp()`, the
+server's clock when the statement runs (the clock of
+`Prisma.dbClock()`). Both return a `Date` and are refused on other
+providers.
+
+### `@default(now())` and `@updatedAt` by the Database
+
+On PostgreSQL, `@default(now())` and `@updatedAt` are filled by the
+database with its transaction time `now()`, never with the client's
+clock: `timestamptz` columns get `now()`, Prisma's default
+`timestamp(3)` columns `now() AT TIME ZONE 'UTC'` (rounded to the
+millisecond by the column). Every row and every statement of one
+transaction gets the same instant, so `createdAt` and `updatedAt` of a
+created row are equal. Other providers keep the client-generated value.
+
+### Json Object and Key Filters
+
+```ts
+await prisma.doc.findMany({ where: { meta: { object_contains: { kind: 'a' } } } })
+await prisma.doc.findMany({ where: { meta: { path: ['grant'], has_key: 'until' } } })
+await prisma.doc.findMany({ where: { meta: { has_no_key: 'grant' } } })
+```
+
+- `object_contains`: the target (the field, or the value at `path`) is
+  a JSON object containing the given object (`@>`).
+- `has_key` / `has_no_key`: the target is an object with / without the
+  key (`?`). They never match array elements or strings.
+- A target that is not an object (or SQL `NULL`) matches none of them;
+  `NOT` inverts them like the other Json filters.
+- They need `jsonb` (Prisma's PostgreSQL `Json`); a `@db.Json` column
+  fails in PostgreSQL.
+
+### Substring Filter over JSON Array Elements
+
+```ts
+await prisma.doc.findMany({
+  where: { meta: { path: ['tags'], array_element_contains: 'alph', mode: 'insensitive' } },
+})
+```
+
+Matches rows whose target is an array with an element whose text
+(`jsonb_array_elements_text`: strings unquoted, other values as JSON
+text) contains the string; `mode: 'insensitive'` uses `ILIKE`. As with
+`string_contains`, `%` and `_` in the input are not escaped. A target
+that is not an array never matches and never fails the statement.
+
+### `groupBy` over a Truncated `DateTime`
+
+```ts
+await prisma.event.groupBy({
+  by: ['at', 'kind'],
+  truncate: { at: 'day' },
+  _sum: { amount: true },
+  orderBy: { at: 'asc' },
+})
+```
+
+Units: `second`, `minute`, `hour`, `day`, `week`, `month`, `quarter`,
+`year`. A truncated field must be in `by`; it is selected and grouped as
+`date_trunc(unit, column)`, in UTC for `timestamptz` columns, and
+returned under its own name as the bucket start. `orderBy` on it sorts
+by the bucket. `having` on a truncated field is refused (filter it in
+`where`).
+
+### `orderBy` and Cursor on a JSON Path
+
+```ts
+await prisma.item.findMany({
+  orderBy: [{ meta: { path: ['rank'], sort: 'asc', nulls: 'last' } }, { id: 'asc' }],
+  cursor: { id: 42 },
+  take: 20,
+})
+```
+
+Orders by the `jsonb` value at the path (`col #> path`): numbers
+numerically, strings by collation, and across types PostgreSQL's
+`jsonb` order. A missing path is `NULL`. Cursor paging compares the same
+expression; add a unique field (as above) for a stable order.
+
+### `findUnique` on a `NULLS NOT DISTINCT` Unique
+
+```prisma
+model Slot {
+  id     Int     @id
+  tenant Int
+  key    String?
+
+  @@unique([tenant, key], nullsNotDistinct: true)
+}
+```
+
+```ts
+await prisma.slot.findUnique({ where: { tenant_key: { tenant: 1, key: null } } })
+```
+
+- Migrations create `CREATE UNIQUE INDEX ... NULLS NOT DISTINCT`
+  (PostgreSQL 15 or later): at most one row per value, `NULL`
+  included. Changing the argument recreates the index; introspection
+  renders it back.
+- The optional members of such a unique (also a single-field
+  `@@unique([key], nullsNotDistinct: true)`) accept `null` in
+  `findUnique`, `upsert`, `update`, `delete`, `connect` and `cursor`;
+  a `null` member is matched with `IS NULL`.
+- Only `@@unique` takes the argument; it is refused on `@@index`, on
+  views and off PostgreSQL. A plain unique still refuses `null`.

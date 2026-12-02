@@ -392,7 +392,7 @@ Evidence: `tests/json_order_by.rs` 3/3, `json-order-by-pg` 4/4 (numeric
 order, nulls first/last, strings, nested path, forward and backward
 cursor pages crossing into NULLs), types pass.
 
-### [ ] Tasklet H-8: findUnique on a nulls-not-distinct compound unique
+### [DONE] Tasklet H-8: findUnique on a nulls-not-distinct compound unique
 
 ```
 PSL: @@unique([a, b], nullsNotDistinct: true), PostgreSQL only (a
@@ -429,6 +429,88 @@ Pre-implementation review (H-8), 2026-12-02:
   idempotent re-diff, flag change recreates, introspection); compiler
   tests (`IS NULL`, no compaction); a functional test (findUnique,
   upsert with a null member).
+
+Subproblem review (H-8 cursor), 2026-12-02:
+
+- Problem: the nullable unique input is also `cursor`'s type. The
+  cursor row is located with a row comparison, `("a","b") = ($1,$2)`;
+  with `$2` NULL it matches nothing and the page is silently empty
+  (compiled SQL observed).
+- Contract: a cursor addresses exactly the row its unique value
+  names, null members included.
+- Layer: the SQL cursor condition (`cursor_condition::build`), which
+  owns the lookup: with a null member it renders one comparison per
+  column, `IS NULL` for null members; without nulls the row
+  comparison is unchanged.
+- Rejected: refusing null in `cursor` (the schema type accepts it,
+  so the refusal would be a second contract for the same input);
+  `IS NOT DISTINCT FROM` for every cursor (changes every cursor query
+  and defeats index use on some planners).
+- Validation: a compiler test (both cursor forms render `IS NULL`);
+  the functional suite pages from a null-member cursor.
+
+Post-implementation review (H-8), 2026-12-02: engines `e5b05029666`.
+The guarantee lives where it is enforced (the index); the query schema
+offers null only for indexes that carry it; the null lookup is
+rendered by the existing `equals: null` path and by the cursor
+condition, which owns its row lookup; compaction refuses what it
+cannot express. Subproblems found by testing: the cursor (review
+above); single-column indexes were routed to field-level `@unique`,
+which has no such argument, so introspection lost the flag (fixed in
+the field and model pairing). Evidence: psl fixtures 6/6; migration
+tests 4/4 and the index migration tests 201/201 on PostgreSQL 18;
+introspection simple tests 10/10 (the two other PostgreSQL
+introspection failures are environmental: the server's time zone in a
+timestamptz default and PostgreSQL 18's view SQL text); describer
+snapshots gain only the new field; compiler tests 5/5; `make
+test-unit` 1823/0; pedantic clean; `nulls-not-distinct-pg` 5/5 and
+types on a dev wasm with a locally built schema engine
+(`PRISMA_SCHEMA_ENGINE_BINARY`). The describer query with `false`
+(servers before 15, CockroachDB) was run through psql.
+
+### [ ] Tasklet H-1: CHECK constraints in the schema
+
+```
+PSL (PostgreSQL only): @@check(raw("<SQL boolean expression>"),
+map: "<constraint name>", notValid?: Boolean) on models, any number,
+over any columns. map is required (migrations address the constraint
+by name). Migrations: ALTER TABLE ADD CONSTRAINT <map> CHECK (<expr>)
+[NOT VALID], then COMMENT ON CONSTRAINT <map> ON <table> IS
+'prisma:check <expr>'. The comment marks the constraint as managed
+and keeps the expression as written, so diffs compare the PSL text
+with the comment, never with PostgreSQL's canonical form. Managed
+checks: added, dropped (no longer in PSL), recreated (expression
+changed), validated (notValid removed: VALIDATE CONSTRAINT).
+Unmanaged checks (no marker, e.g. hand-written in a migration) are
+ignored as today, unless PSL declares one by name: then it is
+recreated once, as managed. Introspection renders managed checks as
+@@check; unmanaged ones keep today's warning.
+```
+
+Pre-implementation review (H-1), 2026-12-02:
+
+- Problem: `CHECK` constraints live only in hand-written migration
+  SQL; the schema cannot declare them and `migrate dev` cannot
+  generate them.
+- Contract: the schema declares named checks; migrations make the
+  database match; re-diffing an applied schema yields no steps.
+- Layer: psl (attribute, `raw()` argument as partial indexes,
+  validation), the schema calculator (Postgres extension: managed
+  checks), the describer (`pg_constraint` contype `c`, `convalidated`,
+  the constraint comment), the Postgres differ and renderer,
+  introspection.
+- Rejected: comparing the PSL expression with `pg_get_constraintdef`
+  (PostgreSQL rewrites expressions, e.g. adds casts and parentheses:
+  every `migrate dev` would recreate the constraint); managing every
+  check in the database (would drop hand-written checks of existing
+  projects on the first migration); an unnamed `@@check` (positional
+  names change when checks are reordered).
+- Validation: psl tests (accepted, refused off PostgreSQL, `map`
+  required, duplicate names); schema-engine tests against PostgreSQL
+  (rendered SQL, idempotent re-diff, expression change, `notValid`
+  added and removed, removal drops only managed checks, a hand-written
+  check survives, adoption by name); introspection of managed and
+  unmanaged checks.
 
 ### [ ] Tasklets H-1 to H-12
 
