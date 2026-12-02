@@ -2227,6 +2227,19 @@ prisma-schema-wasm@7.10.1-lossless.4` (`0f9f4885...`), dist-tags
   716 / 1 skipped, cli 267, adapter-pg 77; publish dry run of all 15
   packages exits 0; no test database left behind.
 
+Fork release 7.10.1-lossless.2 (2026-12-01):
+
+- Published by the user with `pnpm publish-lossless-public` from
+  `5514a8da54` (features A-E, F-1 to F-3, engine wasm `.4`, schema
+  engine `.2`): all 15 packages on `lossless` and `latest`; `client`
+  and `dev` became visible about 3 minutes after the others.
+- Registry smoke test (fresh install of client, adapter-pg and cli
+  at `.2`, no database): `prisma-lossless --version` reports PSL
+  `7.10.1-lossless.4 (59eaecc0650...)` and schema engine
+  `03842a04...`; `generate` succeeds; the installed client's
+  PostgreSQL query compiler is byte-identical to the tested release
+  (`97d4f22b...`); no stock `@prisma/*` package installed.
+
 Open points to settle during the relevant tasklet reviews:
 
 - SAVEPOINT/RELEASE inside a kept BEGIN ... COMMIT block (D-1).
