@@ -209,7 +209,7 @@ ${ts.stringify(buildOutputType(groupByType))}
 
 type ${getGroupByPayloadName(model.name)}<T extends ${groupByArgsName}> = Prisma.PrismaPromise<
   Array<
-    PickEnumerable<${groupByType.name}, T['by']> &
+    $Result.UnnestedStringKeys<PickEnumerable<${groupByType.name}, T['by']>, T> &
       {
         [P in ((keyof T) & (keyof ${groupByType.name}))]: P extends '_count'
           ? T[P] extends boolean

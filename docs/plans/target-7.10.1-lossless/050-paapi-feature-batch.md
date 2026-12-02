@@ -846,7 +846,7 @@ without the new inputs. Subproblems found during validation:
   types pass for both; json-elements-pg 5/5 and json-filters-pg 4/4
   unchanged; repo-root pnpm build 44/44.
 
-#### [ ] H-12 P2: groupBy over the strings at a JSON path
+#### [DONE] H-12 P2: groupBy over the strings at a JSON path
 
 ```
 PostgreSQL only; groupBy unnest also takes
@@ -902,6 +902,35 @@ Pre-implementation review (P2), 2026-12-02:
   having on the field, two unnested fields, SQLite); functional
   tests in json-elements-pg with types; make test-unit, pedantic;
   repo-root build.
+
+Post-implementation review (P2), 2026-12-02: GroupByTransform gains
+UnnestStrings (path, startsWith, gt) beside the H-7 Unnest, so the
+lateral join, the grouping, the having refusal and the at-most-one
+rule are shared. The lateral subquery scans jsonb_array_elements of
+the guarded array at the path and computes the key there once, as
+CASE string THEN text ELSE a failing cast of a message naming the
+field, the path and the element; select, GROUP BY, the element
+filters (starts_with, COLLATE "C" >) and ORDER BY (COLLATE "C")
+reference its column. The result node types the key String; the
+generated payload maps it to string (UnnestedStringKeys, keyed on
+the entry's keys as MetricsResult). Subproblems found:
+
+- The first build repeated the key expression in select, group and
+  order; each copy bound its message as its own parameter, and
+  PostgreSQL rejected the grouping (42803). The compiler test only
+  compared text; the functional suite failed. The key now lives in
+  the lateral subquery, and the compiler test asserts it appears
+  once (it failed before the change of shape, passes after).
+- Deviation: the functional tests are a new suite, unnest-strings-pg,
+  not json-elements-pg: its corrupt rows would fail that suite's
+  path-free unnest queries.
+- prisma-fmt get_config tests are flaky (terminal colour state shared
+  between parallel tests: 2 of 3 runs pass); not related to P2.
+  Evidence: quaint doctests 3/3; compiler tests 4/4
+  (tests/unnest_strings.rs) and metrics 6/6; make test-unit and
+  pedantic clean; unnest-strings-pg 6/6 with prisma-client-js and
+  prisma-client-ts, generated types pass for both; json-elements-pg
+  5/5 and metrics-pg 6/6 unchanged; repo-root pnpm build 44/44.
 
 #### [ ] H-12 P3: OR as a UNION ALL of index-ordered branches
 

@@ -114,12 +114,20 @@ export type GetAggregateResult<P extends OperationPayload, A> = {
 
 export type GetBatchResult = { count: number }
 
+/**
+ * Prisma Lossless fork (H-12 P2): a `by` field unnested with `{ path }` is the text of a JSON string
+ * element: `string` instead of the field's Json type. Keyed on the entry's keys, as `MetricsResult`.
+ */
+export type UnnestedStringKeys<Row, A> = A extends { unnest: infer U }
+  ? { [K in keyof Row]: K extends keyof U ? ('path' extends keyof U[K] ? string : Row[K]) : Row[K] }
+  : Row
+
 // prettier-ignore
 export type GetGroupByResult<P extends OperationPayload, A> =
   A extends { by: string[] }
-  ? Array<GetAggregateResult<P, A> & { [K in A['by'][number]]: P['scalars'][K] }>
+  ? Array<GetAggregateResult<P, A> & UnnestedStringKeys<{ [K in A['by'][number]]: P['scalars'][K] }, A>>
   : A extends { by: string }
-    ? Array<GetAggregateResult<P, A> & { [K in A['by']]: P['scalars'][K]}>
+    ? Array<GetAggregateResult<P, A> & UnnestedStringKeys<{ [K in A['by']]: P['scalars'][K]}, A>>
     : {}[]
 
 // prettier-ignore

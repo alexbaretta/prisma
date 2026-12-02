@@ -465,6 +465,31 @@ field is not an array contributes nothing. The field must be in `by`;
 at most one field; `having` on it is refused; other aggregates are over
 the element rows.
 
+#### The Strings at a JSON Path, in Byte Order
+
+```ts
+await prisma.tagged.groupBy({
+  by: ['doc'],
+  unnest: { doc: { path: ['tags'], where: { startsWith: 'a', gt: cursor } } },
+  orderBy: { doc: 'asc' },
+  take: 100,
+})
+// [{ doc: 'a1' }, { doc: 'a2' }, ...]: doc is a string
+```
+
+- The array at `path` (`[]`: the field itself) is unnested; the group
+  key is the text of each element, typed `string`. An element that is
+  not a JSON string (a number, boolean, object, array or JSON null)
+  fails the statement with an error naming the field, the path and the
+  element: it is never converted to text.
+- `where.startsWith` keeps the elements with that prefix; `where.gt`
+  those after the given string in byte order (`COLLATE "C"`), the same
+  order as `orderBy: { doc: 'asc' }`, so a `gt` cursor with `take`
+  pages through every element once. Descending order is refused.
+- A row whose path is absent, null or not an array contributes
+  nothing. `by` alone returns the distinct strings; the row `where`,
+  `take`, `skip` and aggregates work as in any `groupBy`.
+
 ### Aggregates over JSON Array Elements
 
 ```ts
