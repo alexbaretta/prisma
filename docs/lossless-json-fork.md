@@ -571,3 +571,45 @@ await prisma.attempt.findMany({
   `arraySome` conditions combine with `AND`.
 - Under `NOT`, as `array_element_contains`: arrays without such an
   element match; values that are not arrays match neither.
+
+### Keyset Paging and an OR as a Union of Index-Ordered Branches
+
+```ts
+const page = await prisma.attempt.findMany({
+  where: { scopeId, OR: [{ aAt: { not: null } }, { aAt: null, bAt: { not: null } }] },
+  orderBy: [{ _coalesce: { fields: ['aAt', 'bAt'], sort: 'asc' } }, { id: 'asc' }],
+  keysetAfter: [lastAt, lastId], // [Date, string], typed from orderBy
+  orStrategy: {
+    union: [{ orderBy: [{ aAt: 'asc' }, { id: 'asc' }] }, { orderBy: [{ bAt: 'asc' }, { id: 'asc' }] }],
+  },
+  take: 50,
+})
+```
+
+PostgreSQL only.
+
+- `orderBy: { _coalesce: { fields, sort } }` sorts by `COALESCE(f1, f2, ..)`
+  (fields of the model, one scalar type). Rows whose fields are all null
+  are excluded. A `cursor` is refused with it: use `keysetAfter`.
+- `keysetAfter` (root `findMany`): the orderBy key values of the last
+  row seen, typed as a tuple from the call's `orderBy` (a `_coalesce`
+  key has its fields' type). It adds `(k1, k2, ..) > (v1, v2, ..)` (`<`
+  when the keys sort `desc`; all keys sort the same way). The keys are
+  plain scalar fields or `_coalesce`. Refused with `cursor` or `skip`,
+  and for a `DateTime` key with more than millisecond precision
+  (`@db.Timestamptz(6)`, `@db.Timestamp` without a precision): a `Date`
+  cannot carry it.
+- `orStrategy: { union: [{ orderBy }, ..] }`: the root `where` holds one
+  top-level `OR`; one entry per `OR` branch, in order. Each branch runs
+  as `SELECT pk FROM t WHERE <other conditions> AND <its branch> AND
+<its keyset> ORDER BY <its orderBy> LIMIT take`, so it can use its own
+  (partial) index; the statement keeps its `where`, `orderBy`, `take`,
+  `select` and `include`, filtered by `pk IN (<branch> UNION ALL ..)`.
+  A row two branches return appears once. Each branch `orderBy` has as
+  many keys as the root `orderBy`, sorting the same way. Requires a
+  positive `take`; refused with `cursor`, `skip` and `distinct`.
+- The caller guarantees that each branch's `orderBy` sorts that
+  branch's rows exactly as the root `orderBy` does (above, branch A has
+  `aAt` set, so `COALESCE(aAt, bAt) = aAt`; branch B has `aAt` null). It
+  cannot be checked when the query is built; when it does not hold,
+  rows can be missing or out of order.

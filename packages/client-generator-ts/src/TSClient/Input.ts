@@ -202,3 +202,33 @@ export function nonEmptyTupleInputField(field: DMMF.SchemaArg, context: Generate
   )
   return `/**\n * ${comment}\n */\n${field.name}?: readonly [${element}, ...${element}[]]`
 }
+
+/**
+ * Prisma Lossless fork (H-12 P3): findMany's `keysetAfter` (a non-empty tuple of key values, checked
+ * against orderBy by KeysetAfterCheck) and an `orderBy` that also takes a non-empty tuple, so a
+ * literal list is inferred element by element.
+ */
+export function buildKeysetArgField(
+  field: DMMF.SchemaArg,
+  context: GenerateContext,
+  resultNamespace: string,
+): ts.Property | undefined {
+  let type: ts.TypeBuilder
+  if (field.name === 'keysetAfter') {
+    const value = `${resultNamespace}.KeysetValue`
+    type = ts.namedType(`readonly [${value}, ...${value}[]]`)
+  } else if (field.name === 'orderBy') {
+    const element = ts.stringify(
+      buildAllFieldTypes(
+        field.inputTypes.filter((type) => !type.isList),
+        context,
+      ),
+    )
+    type = ts
+      .unionType(buildAllFieldTypes(field.inputTypes, context))
+      .addVariant(ts.namedType(`readonly [${element}, ...${element}[]]`))
+  } else {
+    return undefined
+  }
+  return ts.property(field.name, appendSkipType(context, type)).optional()
+}

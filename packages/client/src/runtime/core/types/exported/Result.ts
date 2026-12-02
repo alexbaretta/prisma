@@ -114,6 +114,41 @@ export type GetAggregateResult<P extends OperationPayload, A> = {
 
 export type GetBatchResult = { count: number }
 
+/** Prisma Lossless fork (H-12 P3): a value of a `keysetAfter` tuple. */
+export type KeysetValue = string | number | bigint | boolean | Date | Decimal
+
+type FieldValue<S, K> = K extends keyof S ? NonNullable<S[K]> : never
+type ElementOf<F> = F[Extract<number, keyof F>]
+
+/**
+ * Prisma Lossless fork (H-12 P3): the value type of one orderBy entry (a field or `_coalesce`). Read
+ * through keys and indexed access: an entry inferred from a literal does not structurally satisfy
+ * `{ _coalesce: { fields: .. } }` in the generated client's inference (as for `MetricsResult`).
+ */
+type KeysetKeyValue<S, E> = '_coalesce' extends keyof E
+  ? CoalesceKeyValue<S, E[Extract<'_coalesce', keyof E>]>
+  : { [K in keyof E]: FieldValue<S, K> }[keyof E]
+type CoalesceKeyValue<S, C> = 'fields' extends keyof C ? FieldValue<S, ElementOf<C[Extract<'fields', keyof C>]>> : never
+
+/** Prisma Lossless fork (H-12 P3): the `keysetAfter` tuple of an orderBy (one entry or a tuple). */
+export type KeysetValues<S, O> = O extends readonly unknown[]
+  ? { -readonly [I in keyof O]: KeysetKeyValue<S, O[I]> }
+  : [KeysetKeyValue<S, O>]
+
+/**
+ * Prisma Lossless fork (H-12 P3): `{}` when the call's `keysetAfter` matches its orderBy keys,
+ * else `{ keysetAfter: <expected tuple> }`, which the call's arguments then fail to satisfy.
+ */
+export type KeysetAfterCheck<T, P extends OperationPayload> = 'keysetAfter' extends keyof T
+  ? 'orderBy' extends keyof T
+    ? NonNullable<KeysetArg<T, 'keysetAfter'>> extends KeysetValues<P['scalars'], NonNullable<KeysetArg<T, 'orderBy'>>>
+      ? {}
+      : { keysetAfter: KeysetValues<P['scalars'], NonNullable<KeysetArg<T, 'orderBy'>>> }
+    : {}
+  : {}
+/** Keyed access to the call's arguments (see `KeysetKeyValue`). */
+type KeysetArg<T, K extends string> = T[Extract<K, keyof T>]
+
 /**
  * Prisma Lossless fork (H-12 P2): a `by` field unnested with `{ path }` is the text of a JSON string
  * element: `string` instead of the field's Json type. Keyed on the entry's keys, as `MetricsResult`.

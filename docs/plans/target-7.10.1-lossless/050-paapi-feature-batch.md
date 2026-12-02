@@ -655,7 +655,7 @@ schema-engine CI build and the wasm release 6 are rebuilt from this
 commit. The internals getDMMF "simple model, no datasource" test is
 rerun after pinning release 6.
 
-### [ ] Tasklet H-12: UNION ALL, GROUPING SETS, FILTER, percentiles
+### [DONE] Tasklet H-12: UNION ALL, GROUPING SETS, FILTER, percentiles
 
 Decision 2026-12-02 (user): H-12a discarded (its code deleted, never
 committed); H-12c dropped; H-12b and H-12d superseded by P1 and P3.
@@ -932,7 +932,7 @@ the entry's keys as MetricsResult). Subproblems found:
   prisma-client-ts, generated types pass for both; json-elements-pg
   5/5 and metrics-pg 6/6 unchanged; repo-root pnpm build 44/44.
 
-#### [ ] H-12 P3: OR as a UNION ALL of index-ordered branches
+#### [DONE] H-12 P3: OR as a UNION ALL of index-ordered branches
 
 ```
 PostgreSQL only; findMany gains
@@ -1012,6 +1012,74 @@ Pre-implementation review (P3), 2026-12-02:
 - Validation: compiler tests (SQL, refusals); a functional suite
   or-union-pg with types; make test-unit, pedantic; repo-root build.
 
+Implementation refinements (P3), 2026-12-02, before code:
+
+- Branch keyset: inside branch k the keyset compares the branch's own
+  orderBy keys ((a_at, attempt_id) > ($c_at, $c_id)), not the root
+  keys (COALESCE(..) is not sargable on the branch's partial index).
+  Under the precondition the branch keys equal the root keys on that
+  branch's rows. So each branch orderBy must have as many keys as the
+  root and the same direction per key (checked when built).
+- Keys: the root and branch orderBy entries used with keysetAfter or
+  orStrategy are plain scalar fields (no relation hop, no JSON path)
+  or \_coalesce; others are refused.
+- The root where must hold exactly one top-level OR (beside its other
+  top-level conditions, the common part); none or several are
+  refused.
+- The outer statement keeps the full root where and keyset and adds
+  pk IN (union): a branch that breaks the precondition can at worst
+  misorder, never return a row outside the OR.
+- keysetAfter is declared as a list of Json (its elements differ in
+  type); the engine converts each element to its key's type (Int,
+  BigInt, Float, Decimal, String, Boolean, DateTime) and refuses a
+  mismatch; the client types the tuple.
+- Representation: two Filter variants (the keyset, the union), added
+  to the root filter after the arguments are read, so both relation
+  load strategies render them; OrderBy::Coalesce beside Relevance.
+- Layer check: no client runtime change beyond types; no change to
+  existing filters or orderings.
+
+Post-implementation review (P3), 2026-12-02: OrderBy::Coalesce sits
+beside Relevance (ordering builder, join-strategy selection); the
+keyset and the union are Filter variants appended to the root filter
+after the arguments are read, so the query and join strategies both
+render them (the join strategy aliases the outer table; the root
+keyset and the IN use the alias, each branch its own table). Each
+branch is SELECT pk FROM t WHERE common AND or_k AND its keyset on its
+own keys ORDER BY its keys LIMIT take, wrapped as SELECT pk FROM (..)
+AS b (quaint renders union arms without parentheses); the statement
+keeps its where, keyset, order, take, select and include and adds pk
+IN (b0 UNION ALL b1 ..), a row IN for compound keys. keysetAfter is a
+Json list converted per key type in the engine. Subproblems found:
+
+- The \_coalesce fields arrive as field references (the model's
+  ScalarFieldEnum), not strings; the extractor takes those.
+- The client types: keysetAfter is a non-empty tuple of KeysetValue,
+  orderBy also takes a non-empty tuple (so a literal list is inferred
+  element by element), and findMany gains a KeysetAfterValidator
+  (KeysetAfterCheck) that demands the tuple derived from orderBy.
+  Structural conditional types failed on the inferred call literals
+  (as in P1): the expected type came out never, then the check never
+  fired; both now use keys and indexed access (the wrong-order case
+  is a type error, a @ts-expect-error in or-union-pg proves it). An
+  `as const` orderBy is not accepted (the generated \_coalesce fields
+  are a mutable array); the docs show the inline form.
+- The tuple union branch count is checked when the query is built
+  only (the root OR is typed as an array, not a tuple).
+- nested-pagination's generated-type check fails at a call whose
+  where takes an `unknown` value: reproduced identically without the
+  new validator, so not caused by P3 (left as is).
+  Evidence: compiler tests 6/6 (tests/or_union.rs: branch SQL, desc,
+  no keyset, compound keys, join strategy aliasing, 18 refusals,
+  PostgreSQL only); make test-unit (core-tests unknown_argument and the
+  DMMF snapshots updated: additions only) and pedantic clean;
+  or-union-pg 7/7 with prisma-client-js and prisma-client-ts (paging
+  every page in asc and desc equals the plain OR, take 1 and 7;
+  overlapping branches return each row once; compound keys; EXPLAIN
+  (GENERIC_PLAN) shows attempt_a and attempt_b used; refusals), types
+  pass for both; json-order-by-pg, order-by-null, nested-pagination,
+  metrics-pg and unnest-strings-pg pass; repo-root pnpm build 44/44.
+
 #### New public names (for the user to confirm before H-R)
 
 metrics, \_metrics, count, sum, elementSum, arrayPath, valuePath,
@@ -1021,7 +1089,7 @@ gt } } (P2); \_coalesce { fields, sort }, keysetAfter, orStrategy
 
 Order: P1, P2, P3; one commit each (engines and prisma), with tests.
 
-### [ ] Tasklets H-1 to H-12
+### [DONE] Tasklets H-1 to H-12
 
 Each request gets its own pre-implementation review here before its
 code, in this order (smallest blast radius first): H-11, H-10, H-9,

@@ -746,6 +746,20 @@ function getNonAggregateMethodDependencyValidations(
 
   const validators: ts.GenericParameter[] = []
 
+  // Prisma Lossless fork (H-12 P3): keysetAfter is checked against the call's orderBy keys.
+  if (actionName === DMMF.ModelAction.findMany && outputField.args.some((arg) => arg.name === 'keysetAfter')) {
+    validators.push(
+      ts.genericParameter('KeysetAfterValidator').extends(
+        ts
+          .namedType('$Result.KeysetAfterCheck')
+          .addGenericArgument(ts.namedType('T'))
+          .addGenericArgument(
+            ts.namedType(getPayloadName(modelMapping.model)).addGenericArgument(extArgsParam.toArgument()),
+          ),
+      ),
+    )
+  }
+
   for (const args of outputField.args) {
     if (args.requiresOtherFields === undefined) {
       continue

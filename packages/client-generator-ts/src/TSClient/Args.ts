@@ -4,7 +4,7 @@ import * as ts from '@prisma-lossless/ts-builders'
 import { extArgsParam, getIncludeName, getModelArgName, getOmitName, getSelectName } from '../utils'
 import { GenerateContext } from './GenerateContext'
 import { getArgFieldJSDoc } from './helpers'
-import { buildInputField } from './Input'
+import { buildInputField, buildKeysetArgField } from './Input'
 
 export class ArgsTypeBuilder {
   private moduleExport: ts.Export<ts.TypeDeclaration<ts.ObjectType>>
@@ -26,8 +26,12 @@ export class ArgsTypeBuilder {
   }
 
   addSchemaArgs(args: readonly DMMF.SchemaArg[]): this {
+    // Prisma Lossless fork (H-12 P3): findMany with keysetAfter (PostgreSQL).
+    const keyset = this.action === DMMF.ModelAction.findMany && args.some((arg) => arg.name === 'keysetAfter')
     for (const arg of args) {
-      const inputField = buildInputField(arg, this.context)
+      const inputField =
+        (keyset ? buildKeysetArgField(arg, this.context, 'runtime.Types.Result') : undefined) ??
+        buildInputField(arg, this.context)
 
       const docComment = getArgFieldJSDoc(this.type, this.action, arg)
       if (docComment) {
