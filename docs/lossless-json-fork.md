@@ -444,3 +444,45 @@ model Order {
   lock.
 - Introspection renders managed checks as `@@check`; other checks keep
   the warning comment on the model.
+
+### `groupBy` over the Elements of a JSON Array
+
+```ts
+await prisma.order.groupBy({
+  by: ['tags'],
+  unnest: { tags: true },
+  _count: { _all: true },
+  orderBy: { tags: 'asc' },
+})
+// [{ tags: 'x', _count: { _all: 2 } }, { tags: 'y', _count: { _all: 1 } }, ...]
+```
+
+`unnest` groups by each element of a `Json` field's array: the result
+has one row per distinct element across the rows (with the other `by`
+fields), the field holding the element as a JSON value. Elements are
+compared and ordered as `jsonb` (strings before numbers). A row whose
+field is not an array contributes nothing. The field must be in `by`;
+at most one field; `having` on it is refused; other aggregates are over
+the element rows.
+
+### Aggregates over JSON Array Elements
+
+```ts
+await prisma.order.aggregate({
+  elementPath: { lines: ['amount'] },
+  _elementCount: { lines: true },
+  _elementSum: { lines: true },
+})
+// { _elementCount: { lines: 4 }, _elementSum: { lines: Decimal('12345678901234567890.423456789') } }
+```
+
+- `_elementCount`: the number of elements of the field's arrays, summed
+  over the rows (`0` without rows).
+- `_elementSum`: the exact sum (`numeric`, read as `Decimal`) of the
+  elements, or with `elementPath` of the value at that path inside
+  each element, summed over the rows (`null` without values). Numbers
+  and numeric strings are summed; a missing path is skipped; any other
+  value fails the query with PostgreSQL's cast error.
+- They do not multiply rows: `_count` and the other aggregates of the
+  same query are unchanged. Available in `aggregate` and `groupBy`
+  (per group). A row whose field is not an array contributes nothing.

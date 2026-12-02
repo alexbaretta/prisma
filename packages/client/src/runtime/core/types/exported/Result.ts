@@ -1,4 +1,5 @@
 import { Operation } from '@prisma-lossless/client-common'
+import type { Decimal } from '@prisma-lossless/client-runtime-utils'
 
 import { JsonObject } from './Json'
 import { OperationPayload } from './Payload'
@@ -83,13 +84,18 @@ export type OmitValue<Omit, Key> = Key extends keyof Omit ? Omit[Key] : false
 
 export type GetCountResult<A> = A extends { select: infer S } ? (S extends true ? number : Count<S>) : number
 
-export type Aggregate = '_count' | '_max' | '_min' | '_avg' | '_sum'
+// Prisma Lossless fork (H-4): `_elementCount` and `_elementSum` over JSON array elements (PostgreSQL).
+export type Aggregate = '_count' | '_max' | '_min' | '_avg' | '_sum' | '_elementCount' | '_elementSum'
 
 // prettier-ignore
 export type GetAggregateResult<P extends OperationPayload, A> = {
   [K in keyof A as K extends Aggregate ? K : never]:
     K extends '_count'
     ? A[K] extends true ? number : Count<A[K]>
+    : K extends '_elementCount'
+    ? { [J in keyof A[K] & string]: number }
+    : K extends '_elementSum'
+    ? { [J in keyof A[K] & string]: Decimal | null }
     : { [J in keyof A[K] & string]: P['scalars'][J] | null }
 }
 

@@ -17,6 +17,8 @@ import {
   getCountAggregateOutputName,
   getCountOutputTypeName,
   getCreateManyAndReturnOutputType,
+  getElementCountAggregateName,
+  getElementSumAggregateName,
   getFieldArgName,
   getFieldRefsTypeName,
   getGroupByArgsName,
@@ -242,6 +244,8 @@ export type ${getGroupByPayloadName(model.name)}<T extends ${groupByArgsName}> =
     const minType = this.dmmf.outputTypeMap.prisma[getMinAggregateName(model.name)]
     const maxType = this.dmmf.outputTypeMap.prisma[getMaxAggregateName(model.name)]
     const countType = this.dmmf.outputTypeMap.prisma[getCountAggregateOutputName(model.name)]
+    const elementCountType = this.dmmf.outputTypeMap.prisma[getElementCountAggregateName(model.name)]
+    const elementSumType = this.dmmf.outputTypeMap.prisma[getElementSumAggregateName(model.name)]
 
     if (avgType) {
       aggregateTypes.push(avgType)
@@ -257,6 +261,13 @@ export type ${getGroupByPayloadName(model.name)}<T extends ${groupByArgsName}> =
     }
     if (countType) {
       aggregateTypes.push(countType)
+    }
+    // Prisma Lossless fork (H-4): offered for Json fields on PostgreSQL.
+    if (elementCountType) {
+      aggregateTypes.push(elementCountType)
+    }
+    if (elementSumType) {
+      aggregateTypes.push(elementSumType)
     }
 
     const aggregateArgsName = getAggregateArgsName(model.name)

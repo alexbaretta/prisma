@@ -526,7 +526,7 @@ environmental (PostgreSQL 18 view and `EXTRACT` text, the server's
 time zone, ANSI colour in an expected error); describer 33/33;
 `make test-unit` 1832/0; pedantic clean.
 
-### [ ] Tasklet H-7: groupBy over the elements of a JSON array
+### [DONE] Tasklet H-7: groupBy over the elements of a JSON array
 
 ```
 groupBy accepts unnest: { <Json field>: true } on PostgreSQL. The
@@ -563,7 +563,17 @@ Pre-implementation review (H-7), 2026-12-02:
   `having`, two fields, non-Json field, SQLite); a functional test
   (distinct values, counts, ordering, rows without arrays).
 
-### [ ] Tasklet H-4: aggregates over the elements of a JSON array
+Post-implementation review (H-7), 2026-12-02: engines `f7c34d792af`.
+The H-3 truncation and the unnest are one group-key transform
+(`GroupByTransform`), so select, group and order replacement is shared
+instead of duplicated; the lateral join lives in the same select
+builder. Evidence: compiler tests 3/3 and the H-3 tests unchanged; the
+compiled SQL run on PostgreSQL (objects, strings, null and empty
+arrays contribute nothing); `json-elements-pg` H-7 tests on a dev wasm
+(numeric elements come back as `LosslessNumber`, the fork's Json
+contract); `group-by-truncate` 3/3 after the refactor; types pass.
+
+### [DONE] Tasklet H-4: aggregates over the elements of a JSON array
 
 ```
 aggregate and groupBy offer, on PostgreSQL, for Json fields:
@@ -600,6 +610,20 @@ jsonb_array_elements(<guarded field>))`), aggregated with `SUM`.
 - Validation: compiler tests (SQL, guard, path, refusals); functional
   tests on PostgreSQL (aggregate and groupBy, Decimal precision, empty
   and non-array rows, the cast error); generated types.
+
+Post-implementation review (H-4), 2026-12-02: engines `9434d821ba7`.
+Per-row scalar subqueries keep the row count, so the other aggregates
+of the query are untouched; the sum is `numeric` end to end and read
+as `Decimal`. Subproblem found by the functional test: the client
+runtime moves only listed aggregate keys into the selection
+(`aggregateMap`) and types only listed keys (`Aggregate`), so
+`_elementCount`/`_elementSum` were sent as arguments; both lists gain
+the two keys, and both generators list the two new output types.
+Evidence: quaint doctests; compiler tests 4/4; the compiled SQL on
+PostgreSQL (exact sum `12345678901234567890.423456789`, the cast error
+for a non-numeric element); `json-elements-pg` 5/5 and types (the
+generated client declares the new types); `make test-unit` 1839/0;
+pedantic clean.
 
 ### [ ] Tasklet H-12: UNION ALL, GROUPING SETS, FILTER, percentiles
 

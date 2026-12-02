@@ -69,6 +69,16 @@ export function getMaxAggregateName(modelName: string): string {
   return `${capitalize(modelName)}MaxAggregateOutputType`
 }
 
+/** Prisma Lossless fork (H-4): `_elementCount` over JSON array elements (PostgreSQL). */
+export function getElementCountAggregateName(modelName: string): string {
+  return `${capitalize(modelName)}ElementCountAggregateOutputType`
+}
+
+/** Prisma Lossless fork (H-4): `_elementSum` over JSON array elements (PostgreSQL). */
+export function getElementSumAggregateName(modelName: string): string {
+  return `${capitalize(modelName)}ElementSumAggregateOutputType`
+}
+
 export function getCountAggregateInputName(modelName: string): string {
   return `${capitalize(modelName)}CountAggregateInputType`
 }
