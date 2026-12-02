@@ -129,7 +129,7 @@ still ask for its removal). UG5 follows the release process.
 
 ## 5. Tasklets (DRAFT)
 
-### [ ] Tasklet G-1: Schema setting in psl and the compiler (Rust)
+### [DONE] Tasklet G-1: Schema setting in psl and the compiler (Rust)
 
 ```
 psl: parse and validate relationLoadStrategy ("query" | "join") and
@@ -142,6 +142,30 @@ per-query argument, then the schema default, then the env var, then
 join. Tests: psl validation tests, compiler tests with inline schemas
 (default query, explicit join, unchanged default without setting).
 ```
+
+Post-implementation review (G-1), 2026-12-01:
+
+- psl: `configuration/relation_load.rs` parses and validates the two
+  keys in `lift_generator` for client providers (`prisma-client`,
+  `prisma-client-js`, `prisma-client-ts`); `Generator.relation_load`
+  (not serialized; the keys stay in `config`, so `getConfig` output is
+  unchanged); `Configuration::relation_load_settings` returns the
+  agreed settings or an error, reported by `validate`,
+  `validate_multi_file` and `error_tolerant_parse_configuration` once
+  every file is loaded. Other generators' keys are not validated.
+- Compiler: `QuerySchema` carries the settings
+  (`default_relation_load_strategy`, `strict_relation_load_strategy`);
+  `get_relation_load_strategy` ranks argument, generator default, env
+  var, `join`. The wasm compiler parses without validation, so its
+  constructor refuses disagreeing client generators itself.
+- Review: one parser (psl) for `validate`, `generate` and the compiler;
+  no TypeScript accept list; no behaviour change without the setting.
+- Evidence: psl tests 8/8 (values, missing preview, disagreeing and
+  agreeing generators, other generators ignored, getConfig keys kept);
+  compiler tests 2/2 (`"query"` default: four statements, explicit
+  `join`: one `LATERAL` statement; no setting and `"join"`: one;
+  explicit `query` under a `"join"` default: four); `make test-unit`
+  1789/0, `make pedantic` clean. Engine commit `ff47ff0877a`.
 
 ### [ ] Tasklet G-2: Strict join (Rust)
 
