@@ -1,4 +1,4 @@
-import { Decimal, isDbClock, isObjectEnumValue, Sql } from '@prisma-lossless/client-runtime-utils'
+import { Decimal, isDatabaseTime, isObjectEnumValue, Sql } from '@prisma-lossless/client-runtime-utils'
 import { assertNever } from '@prisma-lossless/internals'
 
 import { isFieldRef } from '../core/model/FieldRef'
@@ -44,8 +44,8 @@ function cloneTypedSql(rawParam: UnknownTypedSql): UnknownTypedSql {
 
 // based on https://github.com/lukeed/klona/blob/v2.0.6/src/index.js
 function deepCloneValue(x: JsInputValue): JsInputValue {
-  // `DbClock` is immutable, and a copy would lose the class the serializer recognises.
-  if (typeof x !== 'object' || x == null || isObjectEnumValue(x) || isFieldRef(x) || isSkip(x) || isDbClock(x)) {
+  // `DatabaseTime` is immutable, and a copy would lose the class the serializer recognises.
+  if (typeof x !== 'object' || x == null || isObjectEnumValue(x) || isFieldRef(x) || isSkip(x) || isDatabaseTime(x)) {
     return x
   }
 

@@ -52,11 +52,23 @@ export const LosslessNumber = runtime.LosslessNumber
 export type LosslessNumber = runtime.LosslessNumber
 
 /**
- * The database server's clock when the statement runs (\`clock_timestamp()\` on PostgreSQL).
- * Accepted in DateTime filters and write data, and in Json path comparisons.
+ * The transaction's time on the database server: PostgreSQL \`now()\`, fixed when the transaction
+ * starts. Accepted in DateTime filters and write data, in Json path comparisons, and as a value of a
+ * \`Prisma.sql\` template. PostgreSQL only.
  */
-export const dbClock = runtime.dbClock
-export type DbClock = runtime.DbClock
+export const transactionTime = runtime.transactionTime
+/**
+ * The statement's time on the database server: PostgreSQL \`clock_timestamp()\` read once when the
+ * statement executes, the same instant everywhere in the statement. Not PostgreSQL's
+ * \`statement_timestamp()\` (the time the statement was received, which can precede the commit of
+ * a row the statement sees). Accepted where \`transactionTime()\` is. PostgreSQL only.
+ */
+export const statementTime = runtime.statementTime
+/**
+ * A time taken by the database server: \`transactionTime()\` or \`statementTime()\`, optionally
+ * shifted with \`plusSeconds\` / \`minusSeconds\`.
+ */
+export type DatabaseTime = runtime.DatabaseTime
 
 /**
 * Extensions

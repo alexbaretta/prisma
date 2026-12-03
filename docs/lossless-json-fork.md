@@ -93,25 +93,45 @@ safer for persisted JSON, but domain models and third-party canonical
 payload contracts should not expose Prisma JSON implementation details
 unless that is an explicit application contract.
 
-## Database Clock
+## Database Time: Transaction Time and Statement Time
 
-`Prisma.dbClock()` is the database server's clock when the statement
-runs. On PostgreSQL it compiles to `clock_timestamp()`, never `now()`,
-and it is never evaluated in the client. `plusSeconds(n)` and
-`minusSeconds(n)` shift it by a finite number or `Decimal` of seconds,
-bound as a query parameter.
+Two values stand for a time taken by the database server, never by the
+client. Both are PostgreSQL only.
+
+- `Prisma.transactionTime()` is the transaction's time, PostgreSQL
+  `now()`: fixed when the transaction starts, the same for every
+  statement of the transaction, and the time `@default(now())` and
+  `@updatedAt` write.
+- `Prisma.statementTime()` is the statement's time: PostgreSQL
+  `clock_timestamp()` read once when the statement executes, the same
+  instant for every row and every comparison of the statement.
+
+`statementTime()` is not PostgreSQL's `statement_timestamp()`. That is
+the time the server received the statement, and a row committed after
+it can still be visible to the statement, so the row would look written
+after the statement's time. The clock read when the statement executes
+is later than the commit of every row the statement can see.
+
+`plusSeconds(n)` and `minusSeconds(n)` shift either value by a finite
+number or `Decimal` of seconds, bound as a query parameter. The value
+type is `Prisma.DatabaseTime`.
 
 ```ts
 await prisma.token.create({
-  data: { expiresAt: Prisma.dbClock().plusSeconds(900), doc: {} },
+  data: { issuedAt: Prisma.statementTime(), expiresAt: Prisma.statementTime().plusSeconds(900), doc: {} },
 })
 
 await prisma.token.findMany({
-  where: { expiresAt: { gt: Prisma.dbClock() } },
+  where: { issuedAt: { lte: Prisma.statementTime() }, expiresAt: { gt: Prisma.statementTime() } },
+})
+
+await prisma.token.updateMany({
+  where: { id },
+  data: { revokedAt: Prisma.transactionTime() },
 })
 
 await prisma.token.findMany({
-  where: { doc: { path: ['grant', 'until'], gt: Prisma.dbClock() } },
+  where: { doc: { path: ['grant', 'until'], gt: Prisma.statementTime() } },
 })
 ```
 
@@ -121,26 +141,58 @@ await prisma.token.findMany({
   data, nested writes included. Not accepted in `in`/`notIn`, list
   fields, `set` operations, `Json` data, primary-identifier fields, or
   `@db.Time`/`@db.Timetz` fields.
-- `timestamptz` columns get `clock_timestamp()`; Prisma's default
+- `timestamptz` columns get the time itself; Prisma's default
   `timestamp(3)` columns (UTC wall-clock time without a time zone) get
-  `clock_timestamp() AT TIME ZONE 'UTC'`, the offset applied first.
-  Writing to `timestamp(3)` rounds to milliseconds, like a column
-  `DEFAULT` on the same type.
+  it `AT TIME ZONE 'UTC'`, the offset applied first. Writing to
+  `timestamp(3)` rounds to milliseconds, like a column `DEFAULT` on the
+  same type; a stamp compared with a later time at microsecond precision
+  is safest in a `@db.Timestamptz(6)` column.
 - Json paths: the value at `path` is read as text and cast to
   `timestamptz`. A string without a UTC offset is read in the session's
   `TimeZone`; a value that is not a timestamp makes the statement fail
   with PostgreSQL's cast error (it is not treated as false). A missing
   path gives `NULL` and simply does not match. A Json comparison without
   `path` is refused.
-- PostgreSQL only: SQLite, MySQL, SQL Server and CockroachDB refuse the
-  clock when the query is built.
-- One instant per SQL statement: the statement defines
-  `WITH "__prisma_clock" AS (SELECT clock_timestamp() AS "statement_timestamp")` and
-  every clock in it reads that value, so all rows an `updateMany` stamps
-  get the same time and a filter on the clock can use an index on the
-  column. An operation that runs several statements (an upsert, nested
-  writes, a `createMany` split into batches) reads the clock once per
-  statement.
+- SQLite, MySQL, SQL Server and CockroachDB refuse both values when the
+  query is built.
+- One statement time per SQL statement: a statement that reads it
+  defines
+  `WITH "__prisma_clock" AS (SELECT clock_timestamp() AS "statement_timestamp")`
+  and every statement time in it reads that value, so all rows an
+  `updateMany` stamps get the same time and a filter on it can use an
+  index on the column. An operation that runs several statements (an
+  upsert, nested writes, a `createMany` split into batches) reads it once
+  per statement. The transaction time needs no CTE.
+
+### Database Time in Raw SQL
+
+Both values can be values of a `Prisma.sql` template and of the tagged
+`$queryRaw` / `$executeRaw`, on PostgreSQL. They are rendered into the
+SQL text, never bound from the client; only an offset is bound.
+
+```ts
+const ranked = await prisma.$queryRaw`
+  SELECT "id", RANK() OVER (ORDER BY "issuedAt") AS "rank" FROM "Token"
+  WHERE "expiresAt" > ${Prisma.statementTime()}`
+
+await prisma.$executeRaw`
+  UPDATE "Token" SET "revokedAt" = ${Prisma.transactionTime()} WHERE "id" = ${id}`
+```
+
+- `transactionTime()` renders `now()` (with an offset,
+  `(now() + make_interval(secs => $n))`).
+- `statementTime()` renders the same read of the `__prisma_clock` CTE
+  as the ORM's queries, and the client adds the CTE to the statement:
+  as a `WITH` prefix when the SQL starts with `SELECT`, `INSERT`,
+  `UPDATE`, `DELETE`, `MERGE`, `VALUES` or `(`, or as the first entry of
+  a leading `WITH` / `WITH RECURSIVE`. Any other start (`EXPLAIN`, DDL,
+  a leading comment) is refused, as is SQL that uses the name
+  `__prisma_clock` itself.
+- The values are `timestamptz`; compare them with a `timestamp` column
+  as `${Prisma.statementTime()} AT TIME ZONE 'UTC'` yourself.
+- `$queryRawUnsafe` / `$executeRawUnsafe`, typed SQL
+  (`$queryRawTyped`), a database time inside an array or object value,
+  and providers other than PostgreSQL refuse them.
 
 ## Pagination and `distinct` in SQL
 
@@ -304,12 +356,12 @@ combines with `--single-transaction`.
 
 ### Database Time as a Value
 
-`prisma.$dbNow()` returns the database's `now()`: the transaction
-start time, the value of `DEFAULT CURRENT_TIMESTAMP` in the same
-transaction. `prisma.$dbClock()` returns `clock_timestamp()`, the
-server's clock when the statement runs (the clock of
-`Prisma.dbClock()`). Both return a `Date` and are refused on other
-providers.
+`prisma.$transactionTime()` returns the transaction's time, PostgreSQL
+`now()` (the time of `Prisma.transactionTime()` and of
+`DEFAULT CURRENT_TIMESTAMP` in the same transaction).
+`prisma.$statementTime()` returns `clock_timestamp()` read when its own
+statement executes (the time of `Prisma.statementTime()`). Both return a
+`Date` and are refused on other providers.
 
 ### `@default(now())` and `@updatedAt` by the Database
 

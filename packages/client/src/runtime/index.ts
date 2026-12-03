@@ -48,7 +48,14 @@ export {
   NullTypes,
   ObjectEnumValue,
 } from '@prisma-lossless/client-runtime-utils'
-export { DbClock, dbClock, Decimal, LosslessNumber } from '@prisma-lossless/client-runtime-utils'
+export {
+  DatabaseTime,
+  type DatabaseTimeInstant,
+  Decimal,
+  LosslessNumber,
+  statementTime,
+  transactionTime,
+} from '@prisma-lossless/client-runtime-utils'
 export { Debug } from '@prisma-lossless/debug'
 export * as DMMF from '@prisma-lossless/dmmf'
 export type { SqlDriverAdapterFactory } from '@prisma-lossless/driver-adapter-utils'

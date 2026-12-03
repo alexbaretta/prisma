@@ -10,8 +10,9 @@ declare let prisma: PrismaClient
 declare let Prisma: typeof PrismaNamespace
 declare const newPrismaClient: NewPrismaClient<PrismaClient, typeof PrismaClient>
 
-// Prisma Lossless fork, feature A: `Prisma.dbClock()` is the database server's clock when the
-// statement runs (`clock_timestamp()` on PostgreSQL), never a time computed in the client.
+// Prisma Lossless fork, feature A and H-13: `Prisma.statementTime()` is the database server's clock
+// read once when the statement executes (`clock_timestamp()` on PostgreSQL) and
+// `Prisma.transactionTime()` the transaction's time (`now()`), never a time computed in the client.
 // `expiresAt` is a `timestamptz` column and `seenAt` Prisma's default `timestamp(3)`.
 
 type QueryEvent = { query: string; params: string }
@@ -73,8 +74,8 @@ testMatrix.setupTestSuite(
         for (const offset of [-60, 60, 3600]) {
           await logged.token.create({
             data: {
-              expiresAt: Prisma.dbClock().plusSeconds(offset),
-              seenAt: Prisma.dbClock().plusSeconds(offset),
+              expiresAt: Prisma.statementTime().plusSeconds(offset),
+              seenAt: Prisma.statementTime().plusSeconds(offset),
               doc,
             },
           })
@@ -84,8 +85,8 @@ testMatrix.setupTestSuite(
       test('A1: filters compare with the clock, on timestamptz and timestamp columns', async () => {
         await seedThree()
 
-        const byExpiry = await logged.token.findMany({ where: { expiresAt: { gt: Prisma.dbClock() } } })
-        const bySeen = await logged.token.findMany({ where: { seenAt: { gt: Prisma.dbClock() } } })
+        const byExpiry = await logged.token.findMany({ where: { expiresAt: { gt: Prisma.statementTime() } } })
+        const bySeen = await logged.token.findMany({ where: { seenAt: { gt: Prisma.statementTime() } } })
 
         expect(byExpiry).toHaveLength(2)
         expect(bySeen).toHaveLength(2)
@@ -95,8 +96,8 @@ testMatrix.setupTestSuite(
       test('A2: data stamps with the clock plus an offset', async () => {
         const token = await logged.token.create({
           data: {
-            expiresAt: Prisma.dbClock().plusSeconds(900),
-            seenAt: Prisma.dbClock().plusSeconds(900),
+            expiresAt: Prisma.statementTime().plusSeconds(900),
+            seenAt: Prisma.statementTime().plusSeconds(900),
             doc,
           },
         })
@@ -124,17 +125,17 @@ testMatrix.setupTestSuite(
         await seedThree()
 
         const expired = await prisma.token.updateMany({
-          where: { expiresAt: { lte: Prisma.dbClock() } },
-          data: { expiresAt: Prisma.dbClock(), seenAt: Prisma.dbClock() },
+          where: { expiresAt: { lte: Prisma.statementTime() } },
+          data: { expiresAt: Prisma.statementTime(), seenAt: Prisma.statementTime() },
         })
         const seenExpired = await prisma.token.updateMany({
-          where: { seenAt: { lte: Prisma.dbClock() } },
-          data: { seenAt: Prisma.dbClock() },
+          where: { seenAt: { lte: Prisma.statementTime() } },
+          data: { seenAt: Prisma.statementTime() },
         })
 
         expect(expired.count).toBe(1)
         expect(seenExpired.count).toBe(1)
-        expect(await prisma.token.count({ where: { expiresAt: { gt: Prisma.dbClock() } } })).toBe(2)
+        expect(await prisma.token.count({ where: { expiresAt: { gt: Prisma.statementTime() } } })).toBe(2)
       })
 
       test('A4: a JSON path is read as text, cast to timestamptz and compared with the clock', async () => {
@@ -146,7 +147,7 @@ testMatrix.setupTestSuite(
 
         const found = await prisma.token.findMany({
           // @ts-test-if: provider === Providers.POSTGRESQL
-          where: { doc: { path: ['grant', 'until'], gt: Prisma.dbClock() } },
+          where: { doc: { path: ['grant', 'until'], gt: Prisma.statementTime() } },
         })
         expect(found.map((token) => token.id)).toEqual([future.id])
 
@@ -154,7 +155,7 @@ testMatrix.setupTestSuite(
         await expect(
           prisma.token.findMany({
             // @ts-test-if: provider === Providers.POSTGRESQL
-            where: { doc: { path: ['grant', 'until'], gt: Prisma.dbClock() } },
+            where: { doc: { path: ['grant', 'until'], gt: Prisma.statementTime() } },
           }),
         ).rejects.toThrow(/invalid input syntax for type timestamp with time zone/)
       })
@@ -163,8 +164,8 @@ testMatrix.setupTestSuite(
         await prisma.$transaction(
           async (tx) => {
             expect(await tx.token.count()).toBe(0) // takes the snapshot
-            await prisma.token.create({ data: { expiresAt: Prisma.dbClock(), doc } }) // other connection
-            expect(await tx.token.count({ where: { issuedAt: { gt: Prisma.dbClock() } } })).toBe(0)
+            await prisma.token.create({ data: { expiresAt: Prisma.statementTime(), doc } }) // other connection
+            expect(await tx.token.count({ where: { issuedAt: { gt: Prisma.statementTime() } } })).toBe(0)
             expect(await tx.token.count()).toBe(0) // the new row is not visible to this snapshot
           },
           {
@@ -174,16 +175,16 @@ testMatrix.setupTestSuite(
         )
 
         expect(await prisma.token.count()).toBe(1)
-        expect(await prisma.token.count({ where: { issuedAt: { gt: Prisma.dbClock() } } })).toBe(0)
+        expect(await prisma.token.count({ where: { issuedAt: { gt: Prisma.statementTime() } } })).toBe(0)
       })
 
       test('A7: the clock is read when each statement runs, not at transaction start', async () => {
         const counts = await prisma.$transaction(async (tx) => {
-          await tx.token.create({ data: { expiresAt: Prisma.dbClock(), seenAt: Prisma.dbClock(), doc } })
+          await tx.token.create({ data: { expiresAt: Prisma.statementTime(), seenAt: Prisma.statementTime(), doc } })
           await tx.$executeRawUnsafe('SELECT pg_sleep(0.2)')
           return [
-            await tx.token.count({ where: { expiresAt: { lt: Prisma.dbClock() } } }),
-            await tx.token.count({ where: { seenAt: { lt: Prisma.dbClock() } } }),
+            await tx.token.count({ where: { expiresAt: { lt: Prisma.statementTime() } } }),
+            await tx.token.count({ where: { seenAt: { lt: Prisma.statementTime() } } }),
           ]
         })
 
@@ -197,8 +198,8 @@ testMatrix.setupTestSuite(
         })
 
         const updated = await prisma.token.updateMany({
-          where: { expiresAt: { lt: Prisma.dbClock() } },
-          data: { expiresAt: Prisma.dbClock(), seenAt: Prisma.dbClock() },
+          where: { expiresAt: { lt: Prisma.statementTime() } },
+          data: { expiresAt: Prisma.statementTime(), seenAt: Prisma.statementTime() },
         })
 
         // `timestamptz(6)`: a clock read per row would give many distinct microsecond stamps.
@@ -210,7 +211,7 @@ testMatrix.setupTestSuite(
       })
 
       test('A9: a filter on the clock can use an index on the column', async () => {
-        await logged.token.findMany({ where: { expiresAt: { gt: Prisma.dbClock() } } })
+        await logged.token.findMany({ where: { expiresAt: { gt: Prisma.statementTime() } } })
         const [query] = events.filter((event) => event.query.includes('"expiresAt" >'))
         expect(query).toBeDefined()
 
@@ -261,19 +262,22 @@ testMatrix.setupTestSuite(
 
       // F-1: the clock's statement-level CTE in every statement shape that can carry a clock.
       test('F-1: every statement shape runs with the clock', async () => {
-        const clock = Prisma.dbClock()
-        const later = Prisma.dbClock().plusSeconds(3600)
+        const clock = Prisma.statementTime()
+        const later = Prisma.statementTime().plusSeconds(3600)
 
         // @ts-test-if: provider === Providers.POSTGRESQL
         const holder = await prisma.holder.create({ data: { name: 'h' } })
         await prisma.token.createMany({
           data: [
+            // @ts-test-if: provider === Providers.POSTGRESQL
             { expiresAt: later, seenAt: clock, doc, holderId: holder.id },
-            { expiresAt: Prisma.dbClock().minusSeconds(3600), doc, holderId: holder.id },
+            // @ts-test-if: provider === Providers.POSTGRESQL
+            { expiresAt: Prisma.statementTime().minusSeconds(3600), doc, holderId: holder.id },
             { expiresAt: later, doc },
           ],
         })
         const created = await prisma.token.upsert({
+          // @ts-test-if: provider === Providers.POSTGRESQL
           where: { id: 0n },
           create: { expiresAt: later, seenAt: clock, doc },
           update: { seenAt: clock },
@@ -284,13 +288,19 @@ testMatrix.setupTestSuite(
           update: { seenAt: clock, expiresAt: later },
         })
         expect(updated.id).toBe(created.id)
-        await prisma.token.update({ where: { id: created.id }, data: { seenAt: Prisma.dbClock().plusSeconds(1) } })
+        await prisma.token.update({
+          where: { id: created.id },
+          data: { seenAt: Prisma.statementTime().plusSeconds(1) },
+        })
 
         const groups = await prisma.token.groupBy({
+          // @ts-test-if: provider === Providers.POSTGRESQL
           by: ['holderId'],
           having: { expiresAt: { _max: { gt: clock } } },
+          // @ts-test-if: provider === Providers.POSTGRESQL
           orderBy: { holderId: 'asc' },
         })
+        // @ts-test-if: provider === Providers.POSTGRESQL
         expect(groups.map((g) => g.holderId)).toEqual([holder.id, null])
 
         // @ts-test-if: provider === Providers.POSTGRESQL
@@ -307,12 +317,13 @@ testMatrix.setupTestSuite(
         }
 
         // A nested cursor page (the per-parent window repeats the filter) and a top-level distinct.
+        // @ts-test-if: provider === Providers.POSTGRESQL
         const [first] = await prisma.token.findMany({ where: { holderId: holder.id }, orderBy: { id: 'asc' } })
         // @ts-test-if: provider === Providers.POSTGRESQL
         const [paged] = await prisma.holder.findMany({
           include: {
             tokens: {
-              where: { expiresAt: { gt: Prisma.dbClock().minusSeconds(7200) } },
+              where: { expiresAt: { gt: Prisma.statementTime().minusSeconds(7200) } },
               cursor: { id: first.id },
               take: 5,
             },
@@ -321,6 +332,7 @@ testMatrix.setupTestSuite(
         expect(paged.tokens).toHaveLength(2)
         const distinct = await prisma.token.findMany({
           where: { expiresAt: { gt: clock } },
+          // @ts-test-if: provider === Providers.POSTGRESQL
           distinct: ['holderId'],
           orderBy: { id: 'desc' },
           take: 5,
@@ -331,12 +343,18 @@ testMatrix.setupTestSuite(
         expect(deleted.count).toBe(1)
       })
 
-      test('H-10: $dbNow is the transaction time, $dbClock the running clock', async () => {
+      test('H-10: $transactionTime is the transaction time, $statementTime the running clock', async () => {
         const [startedAt, first, later, clock, sqlNow] = await prisma.$transaction(async (tx) => {
           const [{ now }] = await tx.$queryRawUnsafe<{ now: Date }[]>('SELECT now() AS "now"')
-          const first = await tx.$dbNow()
+          const first = await tx.$transactionTime()
           await tx.$executeRawUnsafe('SELECT pg_sleep(0.2)')
-          return [now, first, await tx.$dbNow(), await tx.$dbClock(), await tx.$dbNow()] as const
+          return [
+            now,
+            first,
+            await tx.$transactionTime(),
+            await tx.$statementTime(),
+            await tx.$transactionTime(),
+          ] as const
         })
 
         expect(first).toBeInstanceOf(Date)
@@ -347,14 +365,14 @@ testMatrix.setupTestSuite(
       })
 
       test('H-10: a batch shares one transaction time; plain and extended clients work', async () => {
-        const [a, b] = await prisma.$transaction([prisma.$dbNow(), prisma.$dbNow()])
+        const [a, b] = await prisma.$transaction([prisma.$transactionTime(), prisma.$transactionTime()])
         expect(a.getTime()).toBe(b.getTime())
 
         const before = Date.now()
-        const clock = await prisma.$extends({}).$dbClock()
+        const clock = await prisma.$extends({}).$statementTime()
         // Same machine: the database clock is within a few seconds of the client's.
         expect(Math.abs(clock.getTime() - before)).toBeLessThan(5_000)
-        expect(await prisma.$dbNow()).toBeInstanceOf(Date)
+        expect(await prisma.$transactionTime()).toBeInstanceOf(Date)
       })
 
       // H-9: `@default(now())` and `@updatedAt` are the database's transaction time, not the client's.
@@ -363,21 +381,21 @@ testMatrix.setupTestSuite(
         // millisecond; a JS Date of that instant is truncated: they differ by 0 or 1 ms.
         const expectRoundedToMs = (stored: Date, instant: Date) =>
           expect([0, 1]).toContain(stored.getTime() - instant.getTime())
-        const [created, dbNow] = await prisma.$transaction(async (tx) => {
+        const [created, txTime] = await prisma.$transaction(async (tx) => {
           // @ts-test-if: provider === Providers.POSTGRESQL
           const created = await tx.stamp.create({ data: { name: 'a' } })
-          return [created, await tx.$dbNow()] as const
+          return [created, await tx.$transactionTime()] as const
         })
         // timestamptz(6): exactly the transaction's now(); timestamp(3): the same instant in ms.
-        expect(created.createdAt.getTime()).toBe(dbNow.getTime())
-        expectRoundedToMs(created.seenAt, dbNow)
+        expect(created.createdAt.getTime()).toBe(txTime.getTime())
+        expectRoundedToMs(created.seenAt, txTime)
         expect(created.updatedAt.getTime()).toBe(created.seenAt.getTime())
 
         const [updated, updateNow] = await prisma.$transaction(async (tx) => {
           await tx.$executeRawUnsafe('SELECT pg_sleep(0.05)')
           // @ts-test-if: provider === Providers.POSTGRESQL
           const updated = await tx.stamp.update({ where: { id: created.id }, data: { name: 'b' } })
-          return [updated, await tx.$dbNow()] as const
+          return [updated, await tx.$transactionTime()] as const
         })
         expect(updated.createdAt.getTime()).toBe(created.createdAt.getTime())
         expectRoundedToMs(updated.updatedAt, updateNow)
@@ -395,37 +413,156 @@ testMatrix.setupTestSuite(
         const extended = prisma.$extends({
           query: { token: { findMany: ({ args, query }) => query(args) } },
         })
-        await prisma.token.create({ data: { expiresAt: Prisma.dbClock().plusSeconds(60), doc } })
-        await prisma.token.create({ data: { expiresAt: Prisma.dbClock().minusSeconds(60), doc } })
+        await prisma.token.create({ data: { expiresAt: Prisma.statementTime().plusSeconds(60), doc } })
+        await prisma.token.create({ data: { expiresAt: Prisma.statementTime().minusSeconds(60), doc } })
 
-        expect(await extended.token.findMany({ where: { expiresAt: { gt: Prisma.dbClock() } } })).toHaveLength(1)
+        expect(await extended.token.findMany({ where: { expiresAt: { gt: Prisma.statementTime() } } })).toHaveLength(1)
+      })
+
+      // H-13: the transaction time, `now()`, in filters and writes.
+      test('H-13: transactionTime() writes and compares the transaction time', async () => {
+        // A timestamp(3) column holds the microsecond instant rounded to the millisecond.
+        const expectRoundedToMs = (stored: Date | null, instant: Date) =>
+          expect([0, 1]).toContain(stored!.getTime() - instant.getTime())
+        const [created, txTime, statementWrite] = await prisma.$transaction(async (tx) => {
+          const txTime = await tx.$transactionTime()
+          await tx.$executeRawUnsafe('SELECT pg_sleep(0.2)')
+          const created = await tx.token.create({
+            data: { expiresAt: Prisma.transactionTime(), seenAt: Prisma.transactionTime().plusSeconds(60), doc },
+          })
+          const statementWrite = await tx.token.create({ data: { expiresAt: Prisma.statementTime(), doc } })
+          return [created, txTime, statementWrite] as const
+        })
+
+        expect(created.expiresAt.getTime()).toBe(txTime.getTime())
+        expectRoundedToMs(created.seenAt, new Date(txTime.getTime() + 60_000))
+        expect(seconds(statementWrite.expiresAt, txTime)).toBeGreaterThanOrEqual(0.15)
+
+        // A revocation stamp on an existing row (updateMany), then a predicate on it.
+        const revoked = await prisma.$transaction(async (tx) => {
+          const at = await tx.$transactionTime()
+          await tx.$executeRawUnsafe('SELECT pg_sleep(0.05)')
+          await tx.token.updateMany({ where: { id: created.id }, data: { expiresAt: Prisma.transactionTime() } })
+          const stillOpen = await tx.token.count({
+            where: { id: created.id, expiresAt: { gt: Prisma.transactionTime() } },
+          })
+          return { at, row: await tx.token.findUniqueOrThrow({ where: { id: created.id } }), stillOpen }
+        })
+        expect(revoked.row.expiresAt.getTime()).toBe(revoked.at.getTime())
+        expect(revoked.stillOpen).toBe(0)
+      })
+
+      // H-13: the instant is part of the compiled plan: one client, the same query shape with each
+      // instant, in both orders, must never reuse the other instant's plan.
+      test('H-13: the same query shape with each instant gives each instant its own result', async () => {
+        const counts = await prisma.$transaction(async (tx) => {
+          await tx.$executeRawUnsafe('SELECT pg_sleep(0.2)')
+          // Written after the transaction started: later than its transaction time.
+          await tx.token.create({ data: { expiresAt: Prisma.statementTime(), doc } })
+          const t1 = await tx.token.count({ where: { expiresAt: { lte: Prisma.transactionTime() } } })
+          const s1 = await tx.token.count({ where: { expiresAt: { lte: Prisma.statementTime() } } })
+          // Offsets smaller than the 0.2 s between the two instants: still one result per instant.
+          const s2 = await tx.token.count({ where: { expiresAt: { lte: Prisma.statementTime().plusSeconds(0.05) } } })
+          const t2 = await tx.token.count({
+            where: { expiresAt: { lte: Prisma.transactionTime().plusSeconds(0.05) } },
+          })
+          return { t1, s1, s2, t2 }
+        })
+        expect(counts).toEqual({ t1: 0, s1: 1, s2: 1, t2: 0 })
+      })
+
+      describe('H-13: database times in raw SQL', () => {
+        test('every statement-time occurrence in one statement is one instant', async () => {
+          const [row] = await prisma.$queryRaw<{ a: Date; b: Date; after: Date }[]>`
+            SELECT ${Prisma.statementTime()} AS "a", pg_sleep(0.2)::text AS "slept",
+              ${Prisma.statementTime()} AS "b", clock_timestamp() AS "after"`
+          expect(row.a.getTime()).toBe(row.b.getTime())
+          // Discriminating: the clock itself moved on during the statement.
+          expect(seconds(row.after, row.a)).toBeGreaterThanOrEqual(0.15)
+        })
+
+        test('the transaction time is now(), with a Decimal or number offset bound as a parameter', async () => {
+          const [txTime, row] = await prisma.$transaction(async (tx) => {
+            const txTime = await tx.$transactionTime()
+            await tx.$executeRawUnsafe('SELECT pg_sleep(0.05)')
+            const [row] = await tx.$queryRaw<{ t: Date; d: Date; n: Date }[]>`
+              SELECT ${Prisma.transactionTime()} AS "t",
+                ${Prisma.transactionTime().plusSeconds(new Prisma.Decimal('1.5'))} AS "d",
+                ${Prisma.transactionTime().minusSeconds(2)} AS "n"`
+            return [txTime, row] as const
+          })
+          expect(row.t.getTime()).toBe(txTime.getTime())
+          expect(row.d.getTime() - txTime.getTime()).toBe(1500)
+          expect(row.n.getTime() - txTime.getTime()).toBe(-2000)
+        })
+
+        test('a raw write in a WITH statement and a raw window ranking compare with the statement time', async () => {
+          await prisma.token.createMany({
+            data: [
+              { expiresAt: Prisma.statementTime().plusSeconds(60), doc },
+              { expiresAt: Prisma.statementTime().plusSeconds(120), doc },
+              { expiresAt: Prisma.statementTime().minusSeconds(60), doc },
+            ],
+          })
+          const updated = await logged.$executeRaw`
+            WITH "due" AS (SELECT "id" FROM "Token" WHERE "expiresAt" < ${Prisma.statementTime()})
+            UPDATE "Token" SET "expiresAt" = ${Prisma.statementTime().minusSeconds(1)}
+            WHERE "id" IN (SELECT "id" FROM "due")`
+          expect(updated).toBe(1)
+
+          const ranked = await logged.$queryRaw<{ rank: bigint }[]>`
+            SELECT RANK() OVER (ORDER BY "expiresAt") AS "rank" FROM "Token"
+            WHERE "expiresAt" > ${Prisma.statementTime()} ORDER BY "expiresAt"`
+          expect(ranked.map((row) => Number(row.rank))).toEqual([1, 2])
+          // Rendered as SQL, never bound from the client.
+          expectClockSql(events)
+        })
+
+        test('refuses the unsafe form and a statement the CTE cannot be placed in', async () => {
+          await expect(prisma.$queryRawUnsafe('SELECT $1', Prisma.transactionTime())).rejects.toThrow(
+            'cannot be a value of `$queryRawUnsafe`',
+          )
+          await expect(prisma.$queryRaw`EXPLAIN SELECT ${Prisma.statementTime()}`).rejects.toThrow(
+            'the statement must start with SELECT',
+          )
+        })
       })
 
       test('A6: the engine refuses the clock outside DateTime positions', async () => {
         await expect(
           // @ts-expect-error: `id` is a BigInt.
-          prisma.token.findMany({ where: { id: { gt: Prisma.dbClock() } } }),
+          prisma.token.findMany({ where: { id: { gt: Prisma.statementTime() } } }),
         ).rejects.toThrow(/Invalid value for argument|Invalid argument type|Argument `gt`/)
         await expect(
           // @ts-expect-error: a Json field value cannot be the clock.
-          prisma.token.create({ data: { expiresAt: Prisma.dbClock(), doc: Prisma.dbClock() } }),
+          prisma.token.create({ data: { expiresAt: Prisma.statementTime(), doc: Prisma.statementTime() } }),
         ).rejects.toThrow()
         await expect(
           // @ts-expect-error: `in` takes values, not the clock.
-          prisma.token.findMany({ where: { expiresAt: { in: [Prisma.dbClock()] } } }),
+          prisma.token.findMany({ where: { expiresAt: { in: [Prisma.statementTime()] } } }),
         ).rejects.toThrow()
         expect(await prisma.token.count()).toBe(0)
       })
     })
 
     describeIf(provider === Providers.SQLITE)('SQLite', () => {
-      test('H-10: $dbNow and $dbClock are refused', async () => {
-        await expect(prisma.$dbNow()).rejects.toThrow('`$dbNow()` is supported only on PostgreSQL, not on sqlite.')
-        await expect(prisma.$dbClock()).rejects.toThrow('`$dbClock()` is supported only on PostgreSQL, not on sqlite.')
+      test('H-10: $transactionTime and $statementTime are refused', async () => {
+        await expect(prisma.$transactionTime()).rejects.toThrow(
+          '`$transactionTime()` is supported only on PostgreSQL, not on sqlite.',
+        )
+        await expect(prisma.$statementTime()).rejects.toThrow(
+          '`$statementTime()` is supported only on PostgreSQL, not on sqlite.',
+        )
+      })
+
+      test('H-13: database times are refused in raw SQL', async () => {
+        await expect(prisma.$queryRaw`SELECT ${Prisma.transactionTime()}`).rejects.toThrow(
+          '`Prisma.transactionTime()` is supported only on PostgreSQL, not on sqlite.',
+        )
       })
 
       test('the clock is refused at query build time', async () => {
-        await expect(prisma.token.findMany({ where: { expiresAt: { gt: Prisma.dbClock() } } })).rejects.toThrow(
+        await expect(prisma.token.findMany({ where: { expiresAt: { gt: Prisma.statementTime() } } })).rejects.toThrow(
           'supported only on PostgreSQL',
         )
       })

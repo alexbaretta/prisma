@@ -766,23 +766,24 @@ Or read our docs at https://www.prisma.io/docs/concepts/components/prisma-client
     }
 
     /**
-     * Prisma Lossless fork (H-10): the transaction's time on the database server (PostgreSQL
-     * `now()`), as a `Date`. Outside an interactive transaction, the start time of its own
-     * statement. PostgreSQL only.
+     * Prisma Lossless fork (H-10, H-13): the transaction's time on the database server (PostgreSQL
+     * `now()`, the time of `Prisma.transactionTime()`), as a `Date`. Outside an interactive
+     * transaction, the start time of its own statement. PostgreSQL only.
      */
-    $dbNow() {
-      return this._readDbTime('$dbNow', 'now()')
+    $transactionTime() {
+      return this._readDbTime('$transactionTime', 'now()')
     }
 
     /**
-     * Prisma Lossless fork (H-10): the database server's clock when the statement runs (PostgreSQL
-     * `clock_timestamp()`, the clock of `Prisma.dbClock()`), as a `Date`. PostgreSQL only.
+     * Prisma Lossless fork (H-10, H-13): the statement's time on the database server (PostgreSQL
+     * `clock_timestamp()` read when the statement executes, the time of `Prisma.statementTime()`),
+     * as a `Date`. PostgreSQL only.
      */
-    $dbClock() {
-      return this._readDbTime('$dbClock', 'clock_timestamp()')
+    $statementTime() {
+      return this._readDbTime('$statementTime', 'clock_timestamp()')
     }
 
-    _readDbTime(clientMethod: '$dbNow' | '$dbClock', expression: 'now()' | 'clock_timestamp()') {
+    _readDbTime(clientMethod: '$transactionTime' | '$statementTime', expression: 'now()' | 'clock_timestamp()') {
       return this._createPrismaPromise(async (transaction) => {
         if (this._activeProvider !== 'postgresql') {
           throw new PrismaClientValidationError(

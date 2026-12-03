@@ -6,6 +6,7 @@ import { mssqlPreparedStatement } from '../../utils/mssqlPreparedStatement'
 import { serializeRawParameters } from '../../utils/serializeRawParameters'
 import { isTypedSql } from '../types/exported'
 import { RawQueryArgs } from '../types/exported/RawQueryArgs'
+import { refuseDatabaseTimes, renderDatabaseTimes } from './databaseTimeInRawSql'
 
 const ALTER_RE = /^(\s*alter\s)/i
 
@@ -42,6 +43,7 @@ export const rawQueryArgsMapper =
     let queryString = ''
     let parameters: { values: string; __prismaRawParameters__: true } | undefined
     if (isTypedSql(args)) {
+      refuseDatabaseTimes(args.values, clientMethod, clientVersion, { form: 'typed' })
       queryString = args.sql
       parameters = {
         values: serializeRawParameters(args.values, clientVersion),
@@ -50,6 +52,7 @@ export const rawQueryArgsMapper =
     } else if (Array.isArray(args)) {
       // If this was called as prisma.$executeRaw(<SQL>, [...values]), assume it is a pre-prepared SQL statement, and forward it without any changes
       const [query, ...values] = args
+      refuseDatabaseTimes(values, clientMethod, clientVersion, { form: 'unsafe' })
       queryString = query
       parameters = {
         values: serializeRawParameters(values || [], clientVersion),
@@ -60,6 +63,7 @@ export const rawQueryArgsMapper =
       switch (activeProvider) {
         case 'sqlite':
         case 'mysql': {
+          refuseDatabaseTimes(args.values, clientMethod, clientVersion, { provider: activeProvider })
           queryString = args.sql
           parameters = {
             values: serializeRawParameters(args.values, clientVersion),
@@ -68,9 +72,8 @@ export const rawQueryArgsMapper =
           break
         }
 
-        case 'cockroachdb':
-        case 'postgresql':
-        case 'postgres': {
+        case 'cockroachdb': {
+          refuseDatabaseTimes(args.values, clientMethod, clientVersion, { provider: activeProvider })
           queryString = args.text
 
           parameters = {
@@ -80,7 +83,21 @@ export const rawQueryArgsMapper =
           break
         }
 
+        case 'postgresql':
+        case 'postgres': {
+          // Prisma Lossless fork (H-13): database times become SQL, never bound values.
+          const query = renderDatabaseTimes(args, clientMethod, clientVersion)
+          queryString = query.text
+
+          parameters = {
+            values: serializeRawParameters(query.values, clientVersion),
+            __prismaRawParameters__: true,
+          }
+          break
+        }
+
         case 'sqlserver': {
+          refuseDatabaseTimes(args.values, clientMethod, clientVersion, { provider: activeProvider })
           queryString = mssqlPreparedStatement(args)
           parameters = {
             values: serializeRawParameters(args.values, clientVersion),

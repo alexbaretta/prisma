@@ -298,41 +298,51 @@ describe('parameterizeQuery', () => {
       }
     }
 
-    it('binds the offset of an offset clock and keeps the clock in the query shape', () => {
-      const clock = { $type: 'DbClock', value: { offsetSeconds: { $type: 'Decimal', value: '-60.5' } } }
-
-      const result = parameterizeQuery(findByCreatedAt(clock), paramGraph)
-
-      expect(result.parameterizedQuery.query.arguments).toEqual({
-        where: {
-          createdAt: {
-            $type: 'DbClock',
-            value: { offsetSeconds: { $type: 'Param', value: { name: '%1', type: 'Float' } } },
-          },
-        },
-      })
-      expect(result.placeholderValues).toEqual({ '%1': '-60.5' })
+    const time = (instant: 'transaction' | 'statement', offsetSeconds?: string) => ({
+      $type: 'DatabaseTime',
+      value:
+        offsetSeconds === undefined
+          ? { instant }
+          : { instant, offsetSeconds: { $type: 'Decimal', value: offsetSeconds } },
     })
 
-    it('leaves the bare clock unchanged', () => {
-      const clock = { $type: 'DbClock', value: {} }
+    it.each(['transaction', 'statement'] as const)(
+      'binds the offset of an offset %s time and keeps the instant in the query shape',
+      (instant) => {
+        const result = parameterizeQuery(findByCreatedAt(time(instant, '-60.5')), paramGraph)
 
-      const result = parameterizeQuery(findByCreatedAt(clock), paramGraph)
+        expect(result.parameterizedQuery.query.arguments).toEqual({
+          where: {
+            createdAt: {
+              $type: 'DatabaseTime',
+              value: { instant, offsetSeconds: { $type: 'Param', value: { name: '%1', type: 'Float' } } },
+            },
+          },
+        })
+        expect(result.placeholderValues).toEqual({ '%1': '-60.5' })
+      },
+    )
 
-      expect(result.parameterizedQuery.query.arguments).toEqual({ where: { createdAt: clock } })
+    it.each(['transaction', 'statement'] as const)('leaves the bare %s time unchanged', (instant) => {
+      const result = parameterizeQuery(findByCreatedAt(time(instant)), paramGraph)
+
+      expect(result.parameterizedQuery.query.arguments).toEqual({ where: { createdAt: time(instant) } })
       expect(result.placeholderValues).toEqual({})
     })
 
     it('gives every offset the same query shape', () => {
       const shape = (seconds: string) =>
-        JSON.stringify(
-          parameterizeQuery(
-            findByCreatedAt({ $type: 'DbClock', value: { offsetSeconds: { $type: 'Decimal', value: seconds } } }),
-            paramGraph,
-          ).parameterizedQuery,
-        )
+        JSON.stringify(parameterizeQuery(findByCreatedAt(time('statement', seconds)), paramGraph).parameterizedQuery)
 
       expect(shape('60')).toBe(shape('3600'))
+    })
+
+    it('gives the two instants different query shapes, so a cached plan never serves the other instant', () => {
+      const shape = (instant: 'transaction' | 'statement', offsetSeconds?: string) =>
+        JSON.stringify(parameterizeQuery(findByCreatedAt(time(instant, offsetSeconds)), paramGraph).parameterizedQuery)
+
+      expect(shape('transaction')).not.toBe(shape('statement'))
+      expect(shape('transaction', '60')).not.toBe(shape('statement', '60'))
     })
   })
 

@@ -1085,9 +1085,176 @@ Json list converted per key type in the engine. Subproblems found:
 metrics, \_metrics, count, sum, elementSum, arrayPath, valuePath,
 elementWhere, in, arraySome (P1); unnest { path, where: { startsWith,
 gt } } (P2); \_coalesce { fields, sort }, keysetAfter, orStrategy
-{ union } (P3).
+{ union } (P3). Prisma.transactionTime(), Prisma.statementTime(),
+Prisma.DatabaseTime, $transactionTime(), $statementTime() (H-13).
 
 Order: P1, P2, P3; one commit each (engines and prisma), with tests.
+
+### [DONE] Tasklet H-13: Transaction time and statement time
+
+```
+Stakeholder requirement (2026-12-03): expose both database times, with
+transparent names and no db prefix. Prisma.transactionTime() renders
+now() (fixed at transaction start); Prisma.statementTime() renders the
+clock read once per statement (clock_timestamp() through the existing
+__prisma_clock CTE), not PostgreSQL's statement_timestamp(). Both take
+plusSeconds/minusSeconds and are accepted wherever Prisma.dbClock() is
+today (filters, having, relation filters, Json path comparisons,
+create/createMany/update/updateMany/upsert data, nested writes). The
+published Prisma.dbClock() is removed (no alias). prisma.$dbNow() and
+prisma.$dbClock() (unpublished, H-10) become $transactionTime() and
+$statementTime(). Both values are also accepted as values in
+Prisma.sql / $queryRaw / $executeRaw templates on PostgreSQL, rendered
+as SQL (offset bound), never bound from the client; the unsafe and
+typed raw forms refuse them. Exported value type: Prisma.DatabaseTime
+(replaces Prisma.DbClock). Wire tag and query-schema input object:
+DatabaseTime { instant: "transaction" | "statement", offsetSeconds? }.
+```
+
+Approval: the user's "Make these changes, then we'll publish the
+artifacts" (2026-12-03), after the proposal of the two APIs, raw SQL
+support and the removal of `Prisma.dbClock()`, read as covering all
+three; the user ruled that `dbClock` is not transparent and that the
+`db` prefix is implied. File renames (`db_clock.rs`, `db-clock.ts`,
+the `db-clock-*.json` fixtures, the `db-clock` suite) are not
+authorized: files are edited in place and the renames are asked for
+in the report. Engine-internal names (`DbClock` in query-structure,
+quaint and the SQL builder, the `__prisma_clock` CTE text) are not
+boundary names and stay.
+
+Pre-implementation review (H-13a, the instant end to end), 2026-12-03:
+
+- Problem: only one database time (statement) can be passed to a
+  query; transaction time exists in the engine only for H-9 defaults.
+- Contract: a database-time value carries a required instant
+  (transaction or statement) and an optional decimal offset, rendered
+  as `now()` or the statement clock, the offset added, then
+  `AT TIME ZONE 'UTC'` for `timestamp` columns; the same SQL shapes as
+  today otherwise.
+- Layer: the value crosses client serializer, query-plan
+  parameterization, protocol adapter, query schema, extractor,
+  query-structure and SQL builder; each carries the instant. quaint
+  already renders `DbInstant::Transaction` (H-9) but without offset;
+  it gains the offset.
+- Plan-cache hazard: `parameterize.ts` replaces the offset with a
+  placeholder; the instant must be copied verbatim so it is part of
+  the cached plan shape, or a statement-time plan could serve a
+  transaction-time query. Test: same query shape with each instant in
+  one client, after `pg_sleep`, both orders.
+- Engine: `instant` is a required string field of the input object;
+  a missing or unknown value is refused (no default).
+- Rejected: two separate input objects/tags (duplicates the whole
+  acceptance plumbing); defaulting a missing instant to statement
+  (silent fallback); evaluating either time in the client.
+- Validation: compiler tests for both instants (filter, write, offset,
+  timestamp vs timestamptz, refusal of missing/unknown instant);
+  quaint doc tests; parameterize unit test (instant kept verbatim);
+  functional tests: in one interactive transaction after
+  `pg_sleep(0.2)`, `transactionTime()` writes and compares equal to
+  `$transactionTime()`, `statementTime()` later; updateMany stamps one
+  instant; both orders of the cache test.
+
+Pre-implementation review (H-13b, names and removal), 2026-12-03:
+
+- Problem: `dbClock` does not say which time it is.
+- Contract: public names `Prisma.transactionTime()`,
+  `Prisma.statementTime()`, `Prisma.DatabaseTime`,
+  `$transactionTime()`, `$statementTime()`; wire tag and DMMF scalar
+  `DatabaseTime`; error texts name the API used.
+- Layer: client runtime utils, generators (both), runtime exports,
+  serializer, error rendering, deep clone, extension typings; engine
+  schema constants and protocol adapter.
+- Rejected: keeping `dbClock` as an alias (one thing, two names);
+  a blanket search-and-replace across engine internals.
+- Validation: unit tests of the value class and serializer; generator
+  type tests (old names gone, new names typed); functional suite.
+
+Pre-implementation review (H-13c, raw SQL), 2026-12-03:
+
+- Problem: raw statements (window rankings, JSON aggregates) cannot
+  compare with a database time; `serializeRawParameters` has no case
+  for it and a client-bound Date would break the commit-visibility
+  invariant.
+- Contract: in a `Prisma.sql` template on PostgreSQL, a
+  transaction-time value renders `now()` (offset:
+  `(now() + make_interval(secs => $n))`), a statement-time value
+  renders the statement clock read; every statement-time occurrence in
+  one statement is one instant.
+- Layer: the client's raw-query argument mapper (where `Sql` becomes
+  text and values); no engine change, the raw text goes to the adapter.
+- Duplicate-mechanism check: the CTE is the engine's mechanism; the
+  raw path cannot reach the engine's SQL builder (raw text is opaque
+  to it), so the client reproduces the same CTE text and read, one
+  shared constant in the client, documented as mirroring quaint's.
+- CTE placement: prefix `WITH <cte> ` when the text starts with
+  SELECT, INSERT, UPDATE, DELETE, MERGE, VALUES or `(`; insert
+  `<cte>, ` after a leading `WITH` / `WITH RECURSIVE`; otherwise
+  (EXPLAIN, DDL, comments, ...) refuse. Refuse when any chunk already
+  names `__prisma_clock`. The expansion composes new `Sql` objects (so
+  `$n` numbering is recomputed) and never mutates the caller's.
+- Rejected: inlining `clock_timestamp()` per occurrence (different
+  instants); `statement_timestamp()` (precedes commits visible to the
+  statement); binding a client Date; parsing SQL beyond the first
+  keyword.
+- Unsafe (`$queryRawUnsafe`/`$executeRawUnsafe`), typed SQL and
+  non-PostgreSQL providers refuse database-time values with an
+  actionable error.
+- Validation: unit tests of the expansion (each placement, offsets and
+  numbering, reserved name, refusals); functional: two statement-time
+  occurrences around `pg_sleep(0.2)` in one statement are equal,
+  transaction time equals `$transactionTime()` in a transaction, a
+  Decimal offset binds through adapter-pg, refusals.
+
+Post-implementation review (H-13), 2026-12-03:
+
+- Engines (4340318450b): query-structure `DbClock` carries a
+  `DbClockInstant`; the extractor reads the required `instant` string
+  field of the `DatabaseTime` input object and refuses a missing or
+  unknown one, naming the API in every refusal; the SQL builder maps
+  the instant to quaint, whose transaction instant now takes an offset
+  (`(now() + make_interval(secs => $n))`, then `AT TIME ZONE 'UTC'`
+  for `timestamp`) and never defines the statement CTE. The statement
+  instant renders exactly as before; H-9 defaults are unchanged.
+- Client: `DatabaseTime` (instant, offset) replaces `DbClock`;
+  `Prisma.transactionTime()`, `Prisma.statementTime()`,
+  `$transactionTime()`, `$statementTime()` replace `Prisma.dbClock()`,
+  `$dbNow()`, `$dbClock()` in both generators, the runtime exports and
+  the extension typings; TSDoc and docs state why `statementTime` is
+  not `statement_timestamp()`. The serializer sends the instant; query
+  plan parameterization keeps it verbatim and binds only the offset.
+- Raw SQL (`databaseTimeInRawSql.ts`, called from the raw query args
+  mapper): composes new `Sql` objects (numbering recomputed, caller's
+  query untouched); the CTE text and read are one constant pair,
+  documented as quaint's; placement and refusals as designed. The
+  unsafe and typed forms, CockroachDB, MySQL, SQLite and SQL Server
+  refuse database times; a database time nested in an array or object
+  value is refused instead of being serialized as JSON.
+- Not done (needs authorization): renaming the files that still say
+  db-clock (`db_clock.rs`, `db-clock.ts`, the `db-clock-*.json`
+  fixtures and snapshots, the `db-clock` functional suite).
+- Found in passing: the committed `db-clock` suite failed its SQLite
+  type check (PostgreSQL-only `holderId` lines of the F-1 test without
+  `@ts-test-if`); marked, since this tasklet edits that file.
+- Evidence: compiler `db_clock` 16/16 (new: transaction-only and mixed
+  instants, missing and unknown instant, imitation object, API names
+  in refusals) and `queries` snapshots (three fixtures switched to the
+  transaction instant); quaint lib and doc tests; `make pedantic`
+  clean; `make test-unit` clean except psl `datamodel_tests`, the
+  known colour-state flake, 1071/1071 with `CLICOLOR_FORCE=1`; DMMF,
+  odoo and validation snapshots (name `DatabaseTime` only).
+  `db-clock` functional 21/21 on PostgreSQL and 3/3 on SQLite with
+  prisma-client-js and prisma-client-ts (new: transaction time writes
+  and compares equal to `$transactionTime()` after `pg_sleep(0.2)`,
+  revocation via updateMany, the plan-cache test with both instants in
+  both orders, raw SQL: two statement-time reads around `pg_sleep`
+  equal while `clock_timestamp()` moved 0.2 s, transaction time with a
+  Decimal 1.5 s and number -2 s offset exact, a WITH ... UPDATE and a
+  window ranking, unsafe and EXPLAIN refusals, SQLite refusal); types
+  pass for both generators and providers; metrics-pg, json-filters-pg,
+  unnest-strings-pg and or-union-pg pass; unit: runtime utils 25,
+  client-engine-runtime 267, generators 21 and 50, client 718 / 1
+  skipped (new `databaseTimeInRawSql` tests); repo-root pnpm build
+  44/44.
 
 ### [DONE] Tasklets H-1 to H-12
 

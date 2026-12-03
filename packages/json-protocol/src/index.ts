@@ -76,12 +76,17 @@ export type JsonTaggedValue = { $type: 'Json'; value: string }
 export type RawTaggedValue = { $type: 'Raw'; value: unknown }
 export type PlaceholderTaggedValue = { $type: 'Param'; value: Placeholder }
 /**
- * Prisma Lossless fork (feature A): the database clock. A bare clock has an empty value; an offset
- * clock carries a signed number of seconds.
+ * Prisma Lossless fork (feature A, H-13): a database time, `Prisma.transactionTime()` (`instant:
+ * 'transaction'`) or `Prisma.statementTime()` (`instant: 'statement'`). A bare time has no
+ * `offsetSeconds`; an offset time carries a signed number of seconds. The instant is part of the
+ * query's shape and is never parameterized.
  */
-export type DbClockTaggedValue = {
-  $type: 'DbClock'
-  value: { offsetSeconds?: DecimalTaggedValue | PlaceholderTaggedValue }
+export type DatabaseTimeTaggedValue = {
+  $type: 'DatabaseTime'
+  value: {
+    instant: 'transaction' | 'statement'
+    offsetSeconds?: DecimalTaggedValue | PlaceholderTaggedValue
+  }
 }
 
 export type JsonInputTaggedValue =
@@ -94,7 +99,7 @@ export type JsonInputTaggedValue =
   | EnumTaggedValue
   | RawTaggedValue
   | PlaceholderTaggedValue
-  | DbClockTaggedValue
+  | DatabaseTimeTaggedValue
 
 export type JsonOutputTaggedValue =
   | DateTaggedValue

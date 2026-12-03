@@ -8,7 +8,7 @@
 
 import { normalizeJsonFieldText, stringifyJsonFieldValue } from '@prisma-lossless/client-runtime-utils'
 import type {
-  DbClockTaggedValue,
+  DatabaseTimeTaggedValue,
   JsonArgumentValue,
   JsonBatchQuery,
   JsonFieldSelection,
@@ -191,8 +191,8 @@ class Parameterizer {
    * Core parameterization logic for a single value.
    */
   #parameterizeValue(value: unknown, edge: InputEdge): unknown {
-    if (isDbClockTaggedValue(value)) {
-      return this.#handleDbClock(value)
+    if (isDatabaseTimeTaggedValue(value)) {
+      return this.#handleDatabaseTime(value)
     }
 
     const classified = classifyValue(value)
@@ -223,18 +223,22 @@ class Parameterizer {
   }
 
   /**
-   * Prisma Lossless fork (feature A): the clock itself is SQL, not a value, so it stays in the query
-   * shape; its offset is a value and is bound, so every offset shares one compiled plan.
+   * Prisma Lossless fork (feature A, H-13): a database time is SQL, not a value, so it stays in the
+   * query shape, its instant included (a plan compiled for one instant must never serve the other);
+   * its offset is a value and is bound, so every offset shares one compiled plan.
    */
-  #handleDbClock(clock: DbClockTaggedValue): DbClockTaggedValue {
-    const offset = clock.value.offsetSeconds
+  #handleDatabaseTime(time: DatabaseTimeTaggedValue): DatabaseTimeTaggedValue {
+    const offset = time.value.offsetSeconds
     if (offset === undefined || offset.$type !== 'Decimal') {
-      return clock
+      return time
     }
 
     return {
-      $type: 'DbClock',
-      value: { offsetSeconds: this.#getOrCreatePlaceholder(offset.value, { type: 'Float' }) },
+      $type: 'DatabaseTime',
+      value: {
+        instant: time.value.instant,
+        offsetSeconds: this.#getOrCreatePlaceholder(offset.value, { type: 'Float' }),
+      },
     }
   }
 
@@ -401,8 +405,8 @@ class Parameterizer {
 /**
  * Creates a placeholder object with the given name.
  */
-function isDbClockTaggedValue(value: unknown): value is DbClockTaggedValue {
-  return isTaggedValue(value) && value.$type === 'DbClock'
+function isDatabaseTimeTaggedValue(value: unknown): value is DatabaseTimeTaggedValue {
+  return isTaggedValue(value) && value.$type === 'DatabaseTime'
 }
 
 function createPlaceholder(name: string, type: PlaceholderType): PlaceholderTaggedValue {

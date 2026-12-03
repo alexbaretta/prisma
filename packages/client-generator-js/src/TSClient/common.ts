@@ -43,7 +43,8 @@ const {
   skip,
   Decimal,
   LosslessNumber,
-  dbClock,
+  transactionTime,
+  statementTime,
   Debug,
   DbNull,
   JsonNull,
@@ -81,7 +82,8 @@ Prisma.PrismaClientInitializationError = ${notSupportOnBrowser('PrismaClientInit
 Prisma.PrismaClientValidationError = ${notSupportOnBrowser('PrismaClientValidationError', browser)}
 Prisma.Decimal = Decimal
 Prisma.LosslessNumber = LosslessNumber
-Prisma.dbClock = ${notSupportOnBrowser('dbClock', browser)}
+Prisma.transactionTime = ${notSupportOnBrowser('transactionTime', browser)}
+Prisma.statementTime = ${notSupportOnBrowser('statementTime', browser)}
 
 /**
  * Re-export of sql-template-tag
@@ -179,11 +181,23 @@ export type DecimalJsLike = runtime.DecimalJsLike
 export import LosslessNumber = runtime.LosslessNumber
 
 /**
- * The database server's clock when the statement runs (\`clock_timestamp()\` on PostgreSQL).
- * Accepted in DateTime filters and write data, and in Json path comparisons.
+ * The transaction's time on the database server: PostgreSQL \`now()\`, fixed when the transaction
+ * starts. Accepted in DateTime filters and write data, in Json path comparisons, and as a value of a
+ * \`Prisma.sql\` template. PostgreSQL only.
  */
-export import dbClock = runtime.dbClock
-export import DbClock = runtime.DbClock
+export import transactionTime = runtime.transactionTime
+/**
+ * The statement's time on the database server: PostgreSQL \`clock_timestamp()\` read once when the
+ * statement executes, the same instant everywhere in the statement. Not PostgreSQL's
+ * \`statement_timestamp()\` (the time the statement was received, which can precede the commit of
+ * a row the statement sees). Accepted where \`transactionTime()\` is. PostgreSQL only.
+ */
+export import statementTime = runtime.statementTime
+/**
+ * A time taken by the database server: \`transactionTime()\` or \`statementTime()\`, optionally
+ * shifted with \`plusSeconds\` / \`minusSeconds\`.
+ */
+export import DatabaseTime = runtime.DatabaseTime
 
 /**
 * Extensions

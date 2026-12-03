@@ -1,4 +1,12 @@
-import { AnyNull, dbClock, DbNull, Decimal, JsonNull, LosslessNumber } from '@prisma-lossless/client-runtime-utils'
+import {
+  AnyNull,
+  DbNull,
+  Decimal,
+  JsonNull,
+  LosslessNumber,
+  statementTime,
+  transactionTime,
+} from '@prisma-lossless/client-runtime-utils'
 
 import { field, model, runtimeDataModel } from '../../../testUtils/dataModelBuilder'
 import { MergedExtensionsList } from '../extensions/MergedExtensionsList'
@@ -1723,28 +1731,37 @@ test(`Prisma.skip in omit`, () => {
   `)
 })
 
-// Prisma Lossless fork (feature A): the database clock.
-describe('database clock', () => {
+// Prisma Lossless fork (feature A, H-13): database times.
+describe('database time', () => {
   function serializedWhere(where: Record<string, unknown>) {
     const query = JSON.parse(serialize({ modelName: 'User', action: 'findMany', args: { where } as never }))
     return query.query.arguments.where
   }
 
-  test('a bare clock is the DbClock tag with an empty value', () => {
-    expect(serializedWhere({ name: { gt: dbClock() } })).toEqual({
-      name: { gt: { $type: 'DbClock', value: {} } },
+  test('a bare time is the DatabaseTime tag with its instant', () => {
+    expect(serializedWhere({ name: { gt: statementTime() }, email: { lt: transactionTime() } })).toEqual({
+      name: { gt: { $type: 'DatabaseTime', value: { instant: 'statement' } } },
+      email: { lt: { $type: 'DatabaseTime', value: { instant: 'transaction' } } },
     })
   })
 
-  test('an offset clock carries its offset as a Decimal', () => {
-    expect(serializedWhere({ name: { gt: dbClock().minusSeconds(60).plusSeconds(new Decimal('0.25')) } })).toEqual({
-      name: { gt: { $type: 'DbClock', value: { offsetSeconds: { $type: 'Decimal', value: '-59.75' } } } },
+  test('an offset time carries its instant and its offset as a Decimal', () => {
+    expect(
+      serializedWhere({ name: { gt: transactionTime().minusSeconds(60).plusSeconds(new Decimal('0.25')) } }),
+    ).toEqual({
+      name: {
+        gt: {
+          $type: 'DatabaseTime',
+          value: { instant: 'transaction', offsetSeconds: { $type: 'Decimal', value: '-59.75' } },
+        },
+      },
     })
   })
 
-  test('a plain object imitating the tag is sent as Raw and never as the clock', () => {
-    expect(serializedWhere({ name: { gt: { $type: 'DbClock', value: {} } } })).toEqual({
-      name: { gt: { $type: 'Raw', value: { $type: 'DbClock', value: {} } } },
+  test('a plain object imitating the tag is sent as Raw and never as a database time', () => {
+    const imitation = { $type: 'DatabaseTime', value: { instant: 'statement' } }
+    expect(serializedWhere({ name: { gt: imitation } })).toEqual({
+      name: { gt: { $type: 'Raw', value: imitation } },
     })
   })
 })

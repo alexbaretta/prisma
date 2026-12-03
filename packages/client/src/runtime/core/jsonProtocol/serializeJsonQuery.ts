@@ -1,5 +1,5 @@
 import { RuntimeDataModel, RuntimeModel, uncapitalize } from '@prisma-lossless/client-common'
-import { isDbClock, isLosslessJsonNumber, isObjectEnumValue } from '@prisma-lossless/client-runtime-utils'
+import { isDatabaseTime, isLosslessJsonNumber, isObjectEnumValue } from '@prisma-lossless/client-runtime-utils'
 import { assertNever } from '@prisma-lossless/internals'
 
 import { ErrorFormat } from '../../getPrismaClient'
@@ -306,13 +306,17 @@ function serializeArgumentsValue(
     return { $type: 'FieldRef', value: { _ref: jsValue.name, _container: jsValue.modelName } }
   }
 
-  // Prisma Lossless fork (feature A): only a real `DbClock` instance becomes the clock tag; a plain
-  // object with a `$type` key is wrapped as `Raw` below and can never be read as the clock.
-  if (isDbClock(jsValue)) {
+  // Prisma Lossless fork (feature A, H-13): only a real `DatabaseTime` instance becomes the
+  // database-time tag; a plain object with a `$type` key is wrapped as `Raw` below and can never be
+  // read as one.
+  if (isDatabaseTime(jsValue)) {
     const offset = jsValue.offsetSeconds
     return {
-      $type: 'DbClock',
-      value: offset === undefined ? {} : { offsetSeconds: { $type: 'Decimal', value: offset.toFixed() } },
+      $type: 'DatabaseTime',
+      value:
+        offset === undefined
+          ? { instant: jsValue.instant }
+          : { instant: jsValue.instant, offsetSeconds: { $type: 'Decimal', value: offset.toFixed() } },
     }
   }
 
