@@ -505,6 +505,33 @@ describe('getGenerators', () => {
     expect(ctx.mocked['console.error'].mock.calls.join('\n')).toMatchInlineSnapshot(`""`)
   })
 
+  test('fails before setting up generators when a compiler hook reports a diagnostic (Prisma Lossless fork, H-18)', async () => {
+    const schemaContext = await loadSchemaContext({
+      schemaPath: { cliProvidedPath: path.join(__dirname, 'valid-minimal-schema.prisma') },
+    })
+    const modelNames: string[] = []
+
+    await expect(
+      getGenerators({
+        schemaContext,
+        registry,
+        cliCommand: 'prisma7',
+        compilerHooks: [
+          {
+            name: 'models',
+            check: ({ dmmf, schemaFiles }) => {
+              modelNames.push(...dmmf.datamodel.models.map((model) => model.name))
+              return [{ code: 'M1', message: `${schemaFiles.length} file(s) checked`, fileName: schemaFiles[0][0] }]
+            },
+          },
+        ],
+      }),
+    ).rejects.toThrow(
+      /^Compiler hook validation failed:\n- \[compiler hook "models"\] M1 .*valid-minimal-schema\.prisma: 1 file\(s\) checked$/,
+    )
+    expect(modelNames.length).toBeGreaterThan(0)
+  })
+
   test('fail if no model(s) found and allow-no-models flag is false - prisma7 sqlite guidance', async () => {
     const schemaContext = await loadSchemaContext({
       schemaPath: { cliProvidedPath: path.join(__dirname, 'missing-models-sqlite-schema.prisma') },

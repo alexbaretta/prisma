@@ -1,5 +1,6 @@
 import path from 'node:path'
 
+import { defineConfig } from '@prisma-lossless/config'
 import { BaseContext, jestConsoleContext, jestContext } from '@prisma-lossless/get-platform'
 import stripAnsi from 'strip-ansi'
 
@@ -32,6 +33,18 @@ describe('prisma.config.ts', () => {
     await expect(result).rejects.toThrowErrorMatchingInlineSnapshot(
       `"The datasource.url property is required in your Prisma config file when using prisma-lossless generate --sql."`,
     )
+  })
+
+  it('fails when a compiler hook reports a diagnostic (Prisma Lossless fork, H-18)', async () => {
+    ctx.fixture('no-config')
+
+    const config = defineConfig({
+      compilerHooks: [{ name: 'gate', check: () => [{ code: 'G1', message: 'schema QA gate' }] }],
+    })
+    await expect(Generate.new('prisma-lossless').parse([], config)).rejects.toThrowErrorMatchingInlineSnapshot(`
+      "Compiler hook validation failed:
+      - [compiler hook "gate"] G1: schema QA gate"
+    `)
   })
 
   it('renders no-generator guidance with the selected executable', async () => {

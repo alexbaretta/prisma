@@ -1,4 +1,5 @@
 import { Debug } from '@prisma-lossless/debug'
+import type * as DMMF from '@prisma-lossless/dmmf'
 import { Either, Schema as Shape } from 'effect'
 import { pipe } from 'effect/Function'
 
@@ -178,6 +179,60 @@ if (false) {
   __testPrismaConfigInternal satisfies typeof __testPrismaConfig
 }
 
+/**
+ * Prisma Lossless fork (H-18): the input of a compiler hook, frozen: the schema files and the DMMF
+ * compiled from them.
+ */
+export type PrismaCompilerHookInput = {
+  readonly schemaFiles: readonly (readonly [fileName: string, content: string])[]
+  readonly dmmf: DMMF.Document
+}
+
+/**
+ * Prisma Lossless fork (H-18): a problem reported by a compiler hook. A position (`start` and `end`
+ * together) is only meaningful within a file.
+ */
+export type PrismaCompilerHookDiagnostic = Readonly<
+  {
+    code: string
+    message: string
+  } & (
+    | { fileName?: never; start?: never; end?: never }
+    | { fileName: string; start?: never; end?: never }
+    | { fileName: string; start: number; end: number }
+  )
+>
+
+/**
+ * Prisma Lossless fork (H-18): a synchronous check over the compiled schema, run by `validate` and
+ * `generate`. An empty result means the schema passes; any diagnostic fails the command.
+ */
+export type PrismaCompilerHook = {
+  readonly name: string
+  readonly check: (input: PrismaCompilerHookInput) => readonly PrismaCompilerHookDiagnostic[]
+}
+
+/** Whether `input` is a hook: a plain object with exactly a non-empty `name` and a `check` function. */
+function isPrismaCompilerHook(input: unknown): input is PrismaCompilerHook {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+    return false
+  }
+  const keys = Object.keys(input)
+  return (
+    keys.length === 2 &&
+    keys.includes('name') &&
+    keys.includes('check') &&
+    typeof input['name'] === 'string' &&
+    input['name'].length > 0 &&
+    typeof input['check'] === 'function'
+  )
+}
+
+const PrismaCompilerHookShape = Shape.declare(isPrismaCompilerHook, {
+  identifier: 'PrismaCompilerHook',
+  description: 'an object with exactly a non-empty string `name` and a function `check`',
+})
+
 // Define the shape for the user-facing `PrismaConfig` type.
 const PrismaConfigShape = Shape.Struct({
   experimental: Shape.optional(ExperimentalConfigShape),
@@ -189,6 +244,7 @@ const PrismaConfigShape = Shape.Struct({
   views: Shape.optional(ViewsConfigShape),
   typedSql: Shape.optional(TypedSqlConfigShape),
   extensions: Shape.optional(Shape.Any),
+  compilerHooks: Shape.optional(Shape.Array(PrismaCompilerHookShape)),
 })
 
 /**
@@ -228,6 +284,11 @@ export type PrismaConfig = {
    * Configuration for the `typedSql` preview feature.
    */
   typedSql?: Simplify<TypedSqlConfigShape>
+  /**
+   * Prisma Lossless fork (H-18): ordered synchronous checks that run against the compiled schema in
+   * `validate` and `generate`.
+   */
+  compilerHooks?: readonly PrismaCompilerHook[]
 }
 
 declare const __testPrismaConfigValueA: (typeof PrismaConfigShape)['Type']
@@ -277,16 +338,21 @@ function validateExperimentalFeatures(config: PrismaConfig): Either.Either<Prism
 }
 
 /**
+ * Decode a given input object against the `PrismaConfig` type Shape, refusing unknown keys.
+ * This function may fail, but it will never throw.
+ */
+export function decodePrismaConfigShape(input: unknown): Either.Either<PrismaConfig, Error> {
+  return Shape.decodeUnknownEither(PrismaConfigShape, {})(input, {
+    onExcessProperty: 'error',
+  })
+}
+
+/**
  * Parse a given input object to ensure it conforms to the `PrismaConfig` type Shape.
  * This function may fail, but it will never throw.
  */
 function parsePrismaConfigShape(input: unknown): Either.Either<PrismaConfig, Error> {
-  return pipe(
-    Shape.decodeUnknownEither(PrismaConfigShape, {})(input, {
-      onExcessProperty: 'error',
-    }),
-    Either.flatMap(validateExperimentalFeatures),
-  )
+  return pipe(decodePrismaConfigShape(input), Either.flatMap(validateExperimentalFeatures))
 }
 
 const PRISMA_CONFIG_INTERNAL_BRAND = Symbol.for('PrismaConfigInternal')

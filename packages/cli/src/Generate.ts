@@ -164,6 +164,7 @@ export class Generate implements Command {
         allowNoModels,
         registry: createDefaultRegistry(this.identity).toInternal(),
         cliCommand: this.identity,
+        compilerHooks: config.compilerHooks,
       })
 
       if (!generators || generators.length === 0) {
@@ -322,6 +323,7 @@ ${breakingChangesStr}${versionsWarning}${globalLocalVersionWarningStr}`
             typedSql: typedSqlData?.typedSql,
             registry: createDefaultRegistry(this.identity).toInternal(),
             cliCommand: this.identity,
+            compilerHooks: config.compilerHooks,
           })
 
           if (!generatorsWatch || generatorsWatch.length === 0) {

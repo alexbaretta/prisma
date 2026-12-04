@@ -66,6 +66,18 @@ These changes affect projects already on an earlier lossless release.
   reads `constraint.fields` stops matching without an error: read
   `constraint.index` instead. The name tells apart unique indexes on
   the same columns, such as a full and a partial unique index.
+- `compilerHooks` in `defineConfig` (`PrismaCompilerHook`, with
+  `check({ schemaFiles, dmmf })` returning diagnostics) runs again
+  from 7.10.1-lossless.5, in `prisma validate` and `prisma generate`
+  with the 7.8.0 semantics. Releases 7.10.1-lossless.2 to .4 dropped
+  the key without an error, so the hooks did not run there.
+
+### From 7.10.1-lossless.4 and earlier
+
+- `defineConfig` refuses keys it does not support and malformed values
+  (for example a misspelled key or a hook without `check`) with
+  "Invalid Prisma config passed to defineConfig()". Earlier releases
+  dropped unknown keys silently.
 
 ### From 7.10.1-lossless.2 and 7.10.1-lossless.3
 

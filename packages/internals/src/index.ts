@@ -60,6 +60,8 @@ export type {
   GeneratorOptions,
 } from './cli/types'
 export { arg, format, isError } from './cli/utils'
+export type { RunCompilerHooksInput } from './compiler-hooks/runCompilerHooks'
+export { runCompilerHooks } from './compiler-hooks/runCompilerHooks'
 export { credentialsToUri, protocolToConnectorType, uriToCredentials } from './convertCredentials'
 export * from './engine-commands'
 export { relativizePathInPSLError } from './engine-commands/relativizePathInPSLError'

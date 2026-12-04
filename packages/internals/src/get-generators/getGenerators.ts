@@ -1,3 +1,4 @@
+import type { PrismaCompilerHook } from '@prisma-lossless/config'
 import Debug from '@prisma-lossless/debug'
 import { enginesVersion } from '@prisma-lossless/engines'
 import type {
@@ -16,6 +17,7 @@ import path from 'path'
 import { match } from 'ts-pattern'
 
 import { loadSchemaContext, SchemaContext } from '../cli/schemaContext'
+import { runCompilerHooks } from '../compiler-hooks/runCompilerHooks'
 import { getDMMF, mergeSchemas } from '../engine-commands'
 import { Generator, InProcessGenerator, JsonRpcGenerator } from '../Generator'
 import { resolveOutput } from '../resolveOutput'
@@ -76,6 +78,8 @@ export type GetGeneratorOptions = {
   typedSql?: SqlQueryOutput[]
   extensions?: {}
   cliCommand: string
+  /** Prisma Lossless fork (H-18): run against the DMMF before any generator is set up. */
+  compilerHooks?: readonly PrismaCompilerHook[]
 }
 /**
  * Makes sure that all generators have the binaries they deserve and returns a
@@ -126,6 +130,7 @@ export async function getGenerators(options: GetGeneratorOptions): Promise<Gener
   printConfigWarnings(schemaContext.warnings)
 
   const dmmf = await getDMMF({ datamodel: schemaContext.schemaFiles })
+  runCompilerHooks({ compilerHooks: options.compilerHooks ?? [], schemaFiles: schemaContext.schemaFiles, dmmf })
 
   if (dmmf.datamodel.models.length === 0 && !allowNoModels) {
     // MongoDB needs extras for @id: @map("_id") @db.ObjectId

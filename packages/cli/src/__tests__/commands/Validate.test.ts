@@ -3,7 +3,7 @@
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 
-import { defaultTestConfig } from '@prisma-lossless/config'
+import { defaultTestConfig, defineConfig, type PrismaCompilerHook } from '@prisma-lossless/config'
 import { jestConsoleContext, jestContext } from '@prisma-lossless/get-platform'
 
 import { Validate } from '../../Validate'
@@ -394,6 +394,38 @@ describe('validate', () => {
         defaultTestConfig(),
       )
       expect(result).toBeTruthy()
+    })
+  })
+
+  describe('compiler hooks (Prisma Lossless fork, H-18)', () => {
+    const modelNames: string[] = []
+    const reportsEveryModel: PrismaCompilerHook = {
+      name: 'models',
+      check: ({ dmmf, schemaFiles }) => {
+        modelNames.push(...dmmf.datamodel.models.map((model) => model.name))
+        return [{ code: 'QA1', message: `${dmmf.datamodel.models.length} model(s)`, fileName: schemaFiles[0][0] }]
+      },
+    }
+    const clean: PrismaCompilerHook = { name: 'clean', check: () => [] }
+
+    it('fails when a hook reports a diagnostic', async () => {
+      ctx.fixture('multi-schema-files/valid')
+      modelNames.length = 0
+
+      await expect(
+        Validate.new('prisma-lossless').parse([], defineConfig({ compilerHooks: [clean, reportsEveryModel] })),
+      ).rejects.toThrow(
+        /^Compiler hook validation failed:\n- \[compiler hook "models"\] QA1 .*schema\.prisma: \d+ model\(s\)$/,
+      )
+      expect(modelNames.length).toBeGreaterThan(0)
+    })
+
+    it('passes when every hook returns no diagnostics', async () => {
+      ctx.fixture('multi-schema-files/valid')
+
+      await expect(
+        Validate.new('prisma-lossless').parse([], defineConfig({ compilerHooks: [clean] })),
+      ).resolves.toMatchInlineSnapshot(`"The schema at schema.prisma is valid 🚀"`)
     })
   })
 })

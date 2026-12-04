@@ -1200,6 +1200,9 @@ importers:
       '@prisma-lossless/debug':
         specifier: 7.10.1-lossless.4
         version: link:../debug
+      '@prisma-lossless/dmmf':
+        specifier: 7.10.1-lossless.4
+        version: link:../dmmf
       '@prisma-lossless/get-platform':
         specifier: 7.10.1-lossless.4
         version: link:../get-platform

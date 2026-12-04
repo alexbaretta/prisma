@@ -4,4 +4,12 @@ export { defineConfig } from './defineConfig'
 export { env, PrismaConfigEnvError } from './env'
 export type { ConfigDiagnostic, ConfigFromFile, InjectFormatters, LoadConfigFromFileError } from './loadConfigFromFile'
 export { findPrismaConfigFile, loadConfigFromFile } from './loadConfigFromFile'
-export type { Datasource, PrismaConfig, PrismaConfigInternal, SchemaEngineConfigInternal } from './PrismaConfig'
+export type {
+  Datasource,
+  PrismaCompilerHook,
+  PrismaCompilerHookDiagnostic,
+  PrismaCompilerHookInput,
+  PrismaConfig,
+  PrismaConfigInternal,
+  SchemaEngineConfigInternal,
+} from './PrismaConfig'

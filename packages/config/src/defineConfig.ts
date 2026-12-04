@@ -3,7 +3,7 @@ import { Either } from 'effect'
 import type { DeepMutable } from 'effect/Types'
 
 import { defaultConfig } from './defaultConfig'
-import type { PrismaConfig, PrismaConfigInternal } from './PrismaConfig'
+import { decodePrismaConfigShape, type PrismaConfig, type PrismaConfigInternal } from './PrismaConfig'
 
 /**
  * Validates that experimental features are enabled when using corresponding configuration options.
@@ -44,7 +44,14 @@ const debug = Debug('prisma:config:defineConfig')
  * Define the configuration for the Prisma Development Kit.
  */
 export function defineConfig(configInput: PrismaConfig): PrismaConfigInternal {
-  // First validate the experimental feature gates
+  // Prisma Lossless fork (H-18): refuse keys this version does not support and malformed values, instead
+  // of dropping them below (a config file is not type-checked when it is loaded).
+  const decoded = decodePrismaConfigShape(configInput)
+  if (decoded._tag === 'Left') {
+    throw new Error(`Invalid Prisma config passed to defineConfig():\n${decoded.left.message}`)
+  }
+
+  // Then validate the experimental feature gates
   const validationResult = validateExperimentalFeatures(configInput)
   if (validationResult._tag === 'Left') {
     throw validationResult.left
@@ -53,7 +60,7 @@ export function defineConfig(configInput: PrismaConfig): PrismaConfigInternal {
   /**
    * We temporarily treat config as mutable, to simplify the implementation of this function.
    */
-  const config = defaultConfig()
+  const config = defaultConfig() as DeepMutable<PrismaConfigInternal>
   debug('[default]: %o', config)
 
   defineExperimentalConfig(config, configInput)
@@ -65,6 +72,7 @@ export function defineConfig(configInput: PrismaConfig): PrismaConfigInternal {
   defineTypedSqlConfig(config, configInput)
   defineViewsConfig(config, configInput)
   defineExtensionsConfig(config, configInput)
+  defineCompilerHooksConfig(config, configInput)
 
   /**
    * We cast the type of `config` back to its original, deeply-nested
@@ -170,4 +178,16 @@ function defineExtensionsConfig(config: DeepMutable<PrismaConfigInternal>, confi
 
   config['extensions'] = configInput['extensions']
   debug('[config.extensions]: %o', config['extensions'])
+}
+
+/**
+ * Prisma Lossless fork (H-18): `configInput.compilerHooks` is forwarded to `config.compilerHooks` as is.
+ */
+function defineCompilerHooksConfig(config: DeepMutable<PrismaConfigInternal>, configInput: PrismaConfig) {
+  if (!configInput.compilerHooks) {
+    return
+  }
+
+  config.compilerHooks = [...configInput.compilerHooks]
+  debug('[config.compilerHooks]: %o', config.compilerHooks)
 }

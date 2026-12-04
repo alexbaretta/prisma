@@ -7,6 +7,7 @@ import {
   createSchemaPathInput,
   format,
   getConfig,
+  getDMMF,
   getLintWarningsAsText,
   getSchemaWithPath,
   handleLintPanic,
@@ -14,6 +15,7 @@ import {
   lintSchema,
   logger,
   printSchemaLoadedMessage,
+  runCompilerHooks,
   validate,
 } from '@prisma-lossless/internals'
 import { bold, dim, red, underline } from 'kleur/colors'
@@ -79,6 +81,12 @@ export class Validate implements Command {
     await getConfig({
       datamodel: schemas,
     })
+
+    // Prisma Lossless fork (H-18): the configured compiler hooks check the compiled schema.
+    if (config.compilerHooks && config.compilerHooks.length > 0) {
+      const dmmf = await getDMMF({ datamodel: schemas })
+      runCompilerHooks({ compilerHooks: config.compilerHooks, schemaFiles: schemas, dmmf })
+    }
 
     const schemaRelativePath = path.relative(process.cwd(), schemaPath)
 

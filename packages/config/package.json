@@ -19,6 +19,7 @@
   },
   "devDependencies": {
     "@prisma-lossless/debug": "7.10.1-lossless.4",
+    "@prisma-lossless/dmmf": "7.10.1-lossless.4",
     "@prisma-lossless/get-platform": "7.10.1-lossless.4",
     "dotenv": "17.2.3"
   },

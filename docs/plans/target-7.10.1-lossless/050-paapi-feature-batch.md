@@ -1516,6 +1516,172 @@ both, and the suite's generated tests compile with zero errors with
 exactOptionalPropertyTypes off and on (both errors before the fix in
 both modes); the wrong-order @ts-expect-error still fires.
 
+### [DONE] Tasklet H-18: Port compilerHooks from 7.8.0-lossless
+
+```
+Request from the PAAPI session (2026-12-03), approved by the user
+("Port first, then .5"): 7.8.0-lossless.17 accepted `compilerHooks`
+in defineConfig and ran them in `prisma validate` and `prisma
+generate`; the 7.10.1 line never received the feature and
+defineConfig drops the key silently, switching off the consumer's
+schema QA gate. No git history holds the 7.8.0 source (the last
+commit on target-7.8.0-lossless predates the .17 publish), so the
+published @prisma-lossless/config and @prisma-lossless/cli
+7.8.0-lossless.17 builds are the reference.
+
+config: export PrismaCompilerHook { name, check(input) =>
+readonly PrismaCompilerHookDiagnostic[] },
+PrismaCompilerHookDiagnostic { code, message } with an optional
+fileName and, only with a fileName, both start and end, and
+PrismaCompilerHookInput { schemaFiles: readonly [fileName,
+content][], dmmf: DMMF.Document }. PrismaConfig and its shape gain
+`compilerHooks?: readonly PrismaCompilerHook[]` (a hook is a plain
+object with exactly a non-empty string `name` and a function
+`check`); defineConfig forwards the key. defineConfig also decodes
+its input against the PrismaConfig shape with unknown keys refused,
+so a key the line does not support fails loudly.
+
+internals: runCompilerHooks({ compilerHooks, schemaFiles, dmmf }),
+ported from the .17 runner: a frozen input; per hook, the shape
+check, unique names, a throwing check reported with its message, a
+thenable refused ("Hooks must return synchronously."), a non-array
+result refused, each diagnostic validated and formatted as
+`[compiler hook "<name>"] <code>[ <file>[:<start>-<end>]]:
+<message>`; any problem throws one Error "Compiler hook validation
+failed:" listing them. getGenerators takes `compilerHooks` and runs
+them on the DMMF it builds after schema validation.
+
+cli: Generate passes config.compilerHooks to getGenerators (normal
+and watch paths); Validate runs the hooks after the schema validates
+when at least one is configured. migrate deploy does not run hooks
+(as in .17).
+
+Tests: config (forwarding, malformed hook and unknown key refused),
+internals (runner: clean, diagnostics, every refusal), cli (a hook
+diagnostic fails `prisma validate`, an empty result passes; a hook
+diagnostic fails `prisma generate`).
+```
+
+Pre-implementation review (H-18), 2026-12-03:
+
+- Problem: `defineConfig({ compilerHooks })` returns a config without
+  the key (defineConfig copies known keys only), and the result is
+  branded, so `parsePrismaConfigInternalShape` short-circuits and its
+  `onExcessProperty: 'error'` never sees the input. validate and
+  generate therefore succeed without running the hooks.
+- Contract: a config key is either honoured or refused; the 7.8.0
+  `compilerHooks` contract (types, runner semantics, call sites) holds
+  on the 7.10.1 line.
+- Layer: the config package owns the config contract (types, shape,
+  defineConfig); internals owns the runner and getGenerators (as in
+  the .17 build, where the runner sits beside getGenerators); the cli
+  commands own the call sites.
+- Rejected: checking unknown keys only in loadConfigFromFile (the
+  branded short-circuit would still hide them, and the check belongs
+  to defineConfig, which is what drops the key); running hooks inside
+  getConfig/the wasm (wrong layer, and hooks are user JS); copying the
+  minified runner verbatim (unreadable; port its semantics with named
+  helpers and tests).
+- Validation: the new config tests fail before the change (the key is
+  dropped and unknown keys are accepted); the runner and command tests
+  cover each refusal; config, internals and cli suites and repo-root
+  `pnpm build` pass.
+
+Subproblem (H-18a), 2026-12-03: the first runner imported the hook
+predicate from @prisma-lossless/config as a value, which bundled the
+config loader (c12, giget) into the client build, where esbuild's
+`node:crypto` filler lacks `randomBytes`: `pnpm build` failed in
+@prisma-lossless/client. Contract: internals takes only types from
+the config package (as every other internals module does). Fix: the
+runner keeps its own hook predicate, as the 7.8.0-lossless.17 build
+did; config's predicate stays private to its shape. Rejected:
+marking c12/giget external in the client build (moves a dependency
+problem into a bundle it does not belong to). Validation: config,
+internals and client build; the runner tests cover the predicate.
+
+Subproblem (H-18b), 2026-12-03: with unknown keys refused, upstream
+migrate fixtures that still pass the retired `earlyAccess` (six seed
+fixtures) and `engine` / `adapter` / `experimental.adapter`
+(sqlite-d1, unused) fail to load. The user chose to refuse every
+unknown key, retired upstream keys included ("Refuse all"), so the
+dead keys are removed from those fixtures; the e2e
+prisma-init-corepack fixture uses upstream `prisma/config` and is
+left alone. A scan of every fork defineConfig call finds no other
+unsupported key. MIGRATION_FROM_PRISMA.md records both the restored
+hooks and the refusal.
+
+Post-implementation review (H-18), 2026-12-03: the config contract
+holds a key or refuses it: defineConfig decodes its input against the
+shape with `onExcessProperty: 'error'` before copying, so the branded
+short-circuit can no longer hide a key. The runner ports the .17
+semantics with named helpers (same messages, same order, same
+diagnostic rules, frozen input); getGenerators runs it right after
+the DMMF is built, before any generator starts; Validate runs it only
+when hooks are configured; migrate deploy is unchanged. No call site
+moves hooks across a trust boundary (they are the user's own config
+code, run in the CLI process as before). Evidence: the config tests
+failed before (7 of 18) and pass; the cli hook tests fail with the
+call sites removed and pass with them; runner and getGenerators tests
+pass. Repo-root `pnpm build` 44/44; config 150/150, cli 285/285;
+internals and migrate fail only their recorded environment tests
+(MySQL/SQL Server createDatabase; migrate's 33 all in the baseline).
+
+### [ ] Tasklet H-19: pg connection loss as ConnectionClosed
+
+```
+Request from the PAAPI session (proposed 2026-12-03; taken up under
+the user's standing goal "implement all outstanding feature requests
+and bug fixes"): when node-postgres loses a connection it fails the
+client's queries with plain Errors that carry no code ("Connection
+terminated unexpectedly", then "Client has encountered a connection
+error and is not queryable"). adapter-pg rethrows them untyped, so a
+consumer can only recognize a connection loss by message text.
+
+Rule (origin-based, as upstream's next-generation driver,
+normalizePgClientError / hasLostConnection): pg emits `error` on a
+Client only when its connection fails, so once a client has emitted
+`error`, a failure of that client's query without a socket, TLS or
+SQLSTATE code maps to { kind: 'ConnectionClosed' }. Coded errors keep
+their mapping.
+
+adapter-pg: a ConnectionLossWatch listens for `error` on a client.
+PrismaPgAdapter runs each query on a client it checks out itself
+(pool.connect, client.query, release; on failure release(error), so
+pg-pool discards the client, exactly as pool.query does), watched for
+the query's duration; executeScript uses the same path. A transaction
+watches its client from BEGIN until commit/rollback.
+convertDriverError takes the watch's verdict.
+
+Tests: errors (uncoded error with and without a lost connection,
+coded errors unchanged), pg (pool query and transaction query on a
+client that emits `error` map to ConnectionClosed and the client is
+released with the error; listeners removed), and a functional test
+against PostgreSQL that terminates the transaction's backend.
+```
+
+Pre-implementation review (H-19), 2026-12-03:
+
+- Problem: pg reports a lost connection with uncoded Errors;
+  convertDriverError rethrows any error it cannot classify by code.
+- Contract: driver-adapter errors classify connection loss as
+  `ConnectionClosed` (already done for ECONNRESET); the classification
+  must not rest on message text.
+- Layer: adapter-pg, the only layer that sees the pg client and its
+  events.
+- Rejected: matching "Connection terminated" in the message (fragile,
+  what the consumer already has to do); a permanent `error` listener
+  on every pool client via the pool's `connect` event (it would also
+  swallow the unhandled-error crash of clients that user code checks
+  out of a shared pool); reading pg's private `_queryable` flag.
+- Ordering evidence (pg 8.16.3 lib/client.js): on an unexpected end,
+  the Client emits `error` synchronously and fails pending queries on
+  the next tick with the same Error, so the watch has fired before the
+  query's rejection reaches the adapter; queries issued later fail
+  immediately on a client already marked lost.
+- Validation: unit tests above fail before the change (the error is
+  rethrown untyped) and pass after; the functional test shows the
+  real pg ordering.
+
 ### [ ] Tasklet H-R2: Release 7.10.1-lossless.5
 
 ```

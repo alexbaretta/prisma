@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { defaultConfig } from '../defaultConfig'
 import { defaultTestConfig } from '../defaultTestConfig'
 import { defineConfig } from '../defineConfig'
-import type { PrismaConfig, PrismaConfigInternal } from '../PrismaConfig'
+import type { PrismaCompilerHook, PrismaConfig, PrismaConfigInternal } from '../PrismaConfig'
 
 describe('defineConfig', () => {
   const baselineConfig = {} satisfies PrismaConfig
@@ -109,5 +109,41 @@ describe('defineConfig', () => {
         )
       },
     )
+  })
+
+  describe('compilerHooks (Prisma Lossless fork, H-18)', () => {
+    const hook: PrismaCompilerHook = { name: 'no-diagnostics', check: () => [] }
+
+    test('forwards the configured hooks', () => {
+      const config = defineConfig({ compilerHooks: [hook] })
+      expect(config.compilerHooks).toEqual([hook])
+      expect(typeof config.__brand).toEqual('symbol')
+    })
+
+    test('leaves `compilerHooks` undefined when not provided', () => {
+      expect(defineConfig(baselineConfig).compilerHooks).toBeUndefined()
+    })
+
+    test.each([
+      { name: '', check: () => [] },
+      { name: 'no-check' },
+      { name: 'extra-key', check: () => [], severity: 'error' },
+      null,
+    ])('refuses a malformed hook (%o)', (malformed) => {
+      const input = { compilerHooks: [malformed] } as unknown as PrismaConfig
+      expect(() => defineConfig(input)).toThrow('Invalid Prisma config passed to defineConfig()')
+    })
+  })
+
+  describe('unknown keys (Prisma Lossless fork, H-18)', () => {
+    test('refuses a top-level key the config does not support', () => {
+      const input = { schema: 'prisma/schema.prisma', compilerHook: [] } as unknown as PrismaConfig
+      expect(() => defineConfig(input)).toThrow(/Invalid Prisma config passed to defineConfig\(\)[\s\S]*compilerHook/)
+    })
+
+    test('refuses an unknown nested key', () => {
+      const input = { migrations: { path: 'migrations', seeds: 'tsx seed.ts' } } as unknown as PrismaConfig
+      expect(() => defineConfig(input)).toThrow(/Invalid Prisma config passed to defineConfig\(\)[\s\S]*seeds/)
+    })
   })
 })
