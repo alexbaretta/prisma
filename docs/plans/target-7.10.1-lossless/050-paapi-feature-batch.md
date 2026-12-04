@@ -1271,6 +1271,20 @@ workflow; fork release; repo-root build and test with the recorded
 exceptions; publish dry run; user publishes.
 ```
 
+Progress (2026-12-03): engine release 6 built locally (no GitHub CI,
+user decision 2026-12-03, after the workflow's darwin job never got a
+runner): wasm 7.10.1-lossless.6 from prisma-engines 4340318450b;
+schema-engine 7.10.1-lossless.3 from 845462a8253 for darwin-arm64
+(native cargo build), linux-x64-openssl-3.0.x and
+linux-arm64-openssl-3.0.x (upstream build images under Colima; QEMU
+toolchain crashes retried). Each binary reports 845462a8253; Linux
+dependencies and glibc ceilings match the CI-built .2 binaries.
+Published by the user; npm shasums match the local tarballs. Pinned:
+client, get-dmmf, internals, schema-files-loader, engines,
+engines-version (enginesVersion 845462a8253), pnpm-workspace
+minimumReleaseAgeExclude, lockfile; Version and getDmmf snapshots
+(additions only).
+
 H-12 effect on H-R: with H-12a discarded, the wasm release 6
 tarballs (1ba75fb3425) match the engines head again; they are rebuilt
 from the final head only if P1 to P3 land (the Version.test.ts PSL

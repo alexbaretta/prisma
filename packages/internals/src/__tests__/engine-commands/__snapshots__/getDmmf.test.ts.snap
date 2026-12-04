@@ -290,6 +290,18 @@ exports[`getDMMF > success > @@id model 1`] = `
             "insensitive",
           ],
         },
+        {
+          "name": "User1MetricSumField",
+          "values": [
+            "id",
+          ],
+        },
+        {
+          "name": "User2MetricSumField",
+          "values": [
+            "id",
+          ],
+        },
       ],
     },
     "fieldRefTypes": {
@@ -769,6 +781,20 @@ exports[`getDMMF > success > @@id model 1`] = `
               "isRequired": false,
               "name": "isAdmin",
             },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "User1OrderByCoalesceInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "_coalesce",
+            },
           ],
           "meta": {
             "grouping": "User1",
@@ -934,6 +960,79 @@ exports[`getDMMF > success > @@id model 1`] = `
             "source": "User1",
           },
           "name": "User1WhereUniqueInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": true,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "User1OrUnionBranchInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "union",
+            },
+          ],
+          "name": "User1OrStrategyInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "scalar",
+                  "type": "Boolean",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "count",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "User1MetricSumInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "sum",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "User1WhereInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "where",
+            },
+          ],
+          "name": "User1MetricInput",
         },
         {
           "constraints": {
@@ -1421,6 +1520,20 @@ exports[`getDMMF > success > @@id model 1`] = `
               "isRequired": false,
               "name": "isAdmin",
             },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "User2OrderByCoalesceInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "_coalesce",
+            },
           ],
           "meta": {
             "grouping": "User2",
@@ -1586,6 +1699,79 @@ exports[`getDMMF > success > @@id model 1`] = `
             "source": "User2",
           },
           "name": "User2WhereUniqueInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": true,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "User2OrUnionBranchInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "union",
+            },
+          ],
+          "name": "User2OrStrategyInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "scalar",
+                  "type": "Boolean",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "count",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "User2MetricSumInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "sum",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "User2WhereInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "where",
+            },
+          ],
+          "name": "User2MetricInput",
         },
         {
           "constraints": {
@@ -3405,6 +3591,46 @@ exports[`getDMMF > success > @@id model 1`] = `
             {
               "inputTypes": [
                 {
+                  "isList": true,
+                  "location": "enumTypes",
+                  "namespace": "prisma",
+                  "type": "User1ScalarFieldEnum",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "fields",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "enumTypes",
+                  "namespace": "prisma",
+                  "type": "SortOrder",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "sort",
+            },
+          ],
+          "meta": {
+            "grouping": "User1",
+          },
+          "name": "User1OrderByCoalesceInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
                   "isList": false,
                   "location": "scalar",
                   "type": "String",
@@ -3433,6 +3659,71 @@ exports[`getDMMF > success > @@id model 1`] = `
             "grouping": "User1",
           },
           "name": "User1CustomNameCompoundUniqueInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": true,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "User1OrderByWithRelationInput",
+                },
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "User1OrderByWithRelationInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "orderBy",
+            },
+          ],
+          "name": "User1OrUnionBranchInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "enumTypes",
+                  "namespace": "prisma",
+                  "type": "User1MetricSumField",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "field",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": true,
+                  "location": "scalar",
+                  "type": "String",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "path",
+            },
+          ],
+          "name": "User1MetricSumInput",
         },
         {
           "constraints": {
@@ -4293,6 +4584,46 @@ exports[`getDMMF > success > @@id model 1`] = `
             {
               "inputTypes": [
                 {
+                  "isList": true,
+                  "location": "enumTypes",
+                  "namespace": "prisma",
+                  "type": "User2ScalarFieldEnum",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "fields",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "enumTypes",
+                  "namespace": "prisma",
+                  "type": "SortOrder",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "sort",
+            },
+          ],
+          "meta": {
+            "grouping": "User2",
+          },
+          "name": "User2OrderByCoalesceInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
                   "isList": false,
                   "location": "scalar",
                   "type": "String",
@@ -4334,6 +4665,71 @@ exports[`getDMMF > success > @@id model 1`] = `
             "grouping": "User2",
           },
           "name": "User2FirstNameLastNameIsAdminCompoundUniqueInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": true,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "User2OrderByWithRelationInput",
+                },
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "User2OrderByWithRelationInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "orderBy",
+            },
+          ],
+          "name": "User2OrUnionBranchInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "enumTypes",
+                  "namespace": "prisma",
+                  "type": "User2MetricSumField",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "field",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": true,
+                  "location": "scalar",
+                  "type": "String",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "path",
+            },
+          ],
+          "name": "User2MetricSumInput",
         },
         {
           "constraints": {
@@ -6471,6 +6867,33 @@ exports[`getDMMF > success > @@id model 1`] = `
                   "isRequired": false,
                   "name": "distinct",
                 },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": true,
+                      "location": "scalar",
+                      "type": "Json",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "keysetAfter",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "inputObjectTypes",
+                      "namespace": "prisma",
+                      "type": "User1OrStrategyInput",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "orStrategy",
+                },
               ],
               "isNullable": false,
               "name": "findManyUser1",
@@ -6556,6 +6979,20 @@ exports[`getDMMF > success > @@id model 1`] = `
                   "isParameterizable": false,
                   "isRequired": false,
                   "name": "skip",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": true,
+                      "location": "inputObjectTypes",
+                      "namespace": "prisma",
+                      "type": "User1MetricInput",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "metrics",
                 },
               ],
               "isNullable": false,
@@ -7033,6 +7470,33 @@ exports[`getDMMF > success > @@id model 1`] = `
                   "isRequired": false,
                   "name": "distinct",
                 },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": true,
+                      "location": "scalar",
+                      "type": "Json",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "keysetAfter",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "inputObjectTypes",
+                      "namespace": "prisma",
+                      "type": "User2OrStrategyInput",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "orStrategy",
+                },
               ],
               "isNullable": false,
               "name": "findManyUser2",
@@ -7118,6 +7582,20 @@ exports[`getDMMF > success > @@id model 1`] = `
                   "isParameterizable": false,
                   "isRequired": false,
                   "name": "skip",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": true,
+                      "location": "inputObjectTypes",
+                      "namespace": "prisma",
+                      "type": "User2MetricInput",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "metrics",
                 },
               ],
               "isNullable": false,
@@ -8260,6 +8738,16 @@ exports[`getDMMF > success > @@id model 1`] = `
                 "type": "User1MaxAggregateOutputType",
               },
             },
+            {
+              "args": [],
+              "isNullable": true,
+              "name": "_metrics",
+              "outputType": {
+                "isList": true,
+                "location": "scalar",
+                "type": "Json",
+              },
+            },
           ],
           "name": "AggregateUser1",
         },
@@ -8418,6 +8906,16 @@ exports[`getDMMF > success > @@id model 1`] = `
                 "location": "outputObjectTypes",
                 "namespace": "prisma",
                 "type": "User2MaxAggregateOutputType",
+              },
+            },
+            {
+              "args": [],
+              "isNullable": true,
+              "name": "_metrics",
+              "outputType": {
+                "isList": true,
+                "location": "scalar",
+                "type": "Json",
               },
             },
           ],
@@ -9084,6 +9582,12 @@ exports[`getDMMF > success > @@map model 2`] = `
             "insensitive",
           ],
         },
+        {
+          "name": "UserMetricSumField",
+          "values": [
+            "id",
+          ],
+        },
       ],
     },
     "fieldRefTypes": {
@@ -9459,6 +9963,20 @@ exports[`getDMMF > success > @@map model 2`] = `
               "isRequired": false,
               "name": "email",
             },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "UserOrderByCoalesceInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "_coalesce",
+            },
           ],
           "meta": {
             "grouping": "User",
@@ -9566,6 +10084,79 @@ exports[`getDMMF > success > @@map model 2`] = `
             "source": "User",
           },
           "name": "UserWhereUniqueInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": true,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "UserOrUnionBranchInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "union",
+            },
+          ],
+          "name": "UserOrStrategyInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "scalar",
+                  "type": "Boolean",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "count",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "UserMetricSumInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "sum",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "UserWhereInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "where",
+            },
+          ],
+          "name": "UserMetricInput",
         },
         {
           "constraints": {
@@ -10488,6 +11079,111 @@ exports[`getDMMF > success > @@map model 2`] = `
             },
           ],
           "name": "StringFilter",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": true,
+                  "location": "enumTypes",
+                  "namespace": "prisma",
+                  "type": "UserScalarFieldEnum",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "fields",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "enumTypes",
+                  "namespace": "prisma",
+                  "type": "SortOrder",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "sort",
+            },
+          ],
+          "meta": {
+            "grouping": "User",
+          },
+          "name": "UserOrderByCoalesceInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": true,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "UserOrderByWithRelationInput",
+                },
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "UserOrderByWithRelationInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "orderBy",
+            },
+          ],
+          "name": "UserOrUnionBranchInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "enumTypes",
+                  "namespace": "prisma",
+                  "type": "UserMetricSumField",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "field",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": true,
+                  "location": "scalar",
+                  "type": "String",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "path",
+            },
+          ],
+          "name": "UserMetricSumInput",
         },
         {
           "constraints": {
@@ -12690,6 +13386,33 @@ exports[`getDMMF > success > @@map model 2`] = `
                   "isRequired": false,
                   "name": "distinct",
                 },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": true,
+                      "location": "scalar",
+                      "type": "Json",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "keysetAfter",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "inputObjectTypes",
+                      "namespace": "prisma",
+                      "type": "UserOrStrategyInput",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "orStrategy",
+                },
               ],
               "isNullable": false,
               "name": "findManyUser",
@@ -12775,6 +13498,20 @@ exports[`getDMMF > success > @@map model 2`] = `
                   "isParameterizable": false,
                   "isRequired": false,
                   "name": "skip",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": true,
+                      "location": "inputObjectTypes",
+                      "namespace": "prisma",
+                      "type": "UserMetricInput",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "metrics",
                 },
               ],
               "isNullable": false,
@@ -13498,6 +14235,16 @@ exports[`getDMMF > success > @@map model 2`] = `
                 "location": "outputObjectTypes",
                 "namespace": "prisma",
                 "type": "UserMaxAggregateOutputType",
+              },
+            },
+            {
+              "args": [],
+              "isNullable": true,
+              "name": "_metrics",
+              "outputType": {
+                "isList": true,
+                "location": "scalar",
+                "type": "Json",
               },
             },
           ],
@@ -14276,6 +15023,31 @@ exports[`getDMMF > success > @@unique model 1`] = `
             "insensitive",
           ],
         },
+        {
+          "name": "PostMetricSumField",
+          "values": [
+            "id",
+            "authorId",
+          ],
+        },
+        {
+          "name": "UserMetricSumField",
+          "values": [
+            "id",
+          ],
+        },
+        {
+          "name": "User1MetricSumField",
+          "values": [
+            "id",
+          ],
+        },
+        {
+          "name": "User2MetricSumField",
+          "values": [
+            "id",
+          ],
+        },
       ],
     },
     "fieldRefTypes": {
@@ -14789,6 +15561,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
               "isRequired": false,
               "name": "author",
             },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "PostOrderByCoalesceInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "_coalesce",
+            },
           ],
           "meta": {
             "grouping": "Post",
@@ -14974,6 +15760,79 @@ exports[`getDMMF > success > @@unique model 1`] = `
             "source": "Post",
           },
           "name": "PostWhereUniqueInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": true,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "PostOrUnionBranchInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "union",
+            },
+          ],
+          "name": "PostOrStrategyInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "scalar",
+                  "type": "Boolean",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "count",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "PostMetricSumInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "sum",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "PostWhereInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "where",
+            },
+          ],
+          "name": "PostMetricInput",
         },
         {
           "constraints": {
@@ -15423,6 +16282,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
               "isRequired": false,
               "name": "posts",
             },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "UserOrderByCoalesceInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "_coalesce",
+            },
           ],
           "meta": {
             "grouping": "User",
@@ -15539,6 +16412,79 @@ exports[`getDMMF > success > @@unique model 1`] = `
             "source": "User",
           },
           "name": "UserWhereUniqueInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": true,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "UserOrUnionBranchInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "union",
+            },
+          ],
+          "name": "UserOrStrategyInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "scalar",
+                  "type": "Boolean",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "count",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "UserMetricSumInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "sum",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "UserWhereInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "where",
+            },
+          ],
+          "name": "UserMetricInput",
         },
         {
           "constraints": {
@@ -15960,6 +16906,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
               "isRequired": false,
               "name": "isAdmin",
             },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "User1OrderByCoalesceInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "_coalesce",
+            },
           ],
           "meta": {
             "grouping": "User1",
@@ -16125,6 +17085,79 @@ exports[`getDMMF > success > @@unique model 1`] = `
             "source": "User1",
           },
           "name": "User1WhereUniqueInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": true,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "User1OrUnionBranchInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "union",
+            },
+          ],
+          "name": "User1OrStrategyInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "scalar",
+                  "type": "Boolean",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "count",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "User1MetricSumInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "sum",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "User1WhereInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "where",
+            },
+          ],
+          "name": "User1MetricInput",
         },
         {
           "constraints": {
@@ -16612,6 +17645,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
               "isRequired": false,
               "name": "isAdmin",
             },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "User2OrderByCoalesceInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "_coalesce",
+            },
           ],
           "meta": {
             "grouping": "User2",
@@ -16777,6 +17824,79 @@ exports[`getDMMF > success > @@unique model 1`] = `
             "source": "User2",
           },
           "name": "User2WhereUniqueInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": true,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "User2OrUnionBranchInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "union",
+            },
+          ],
+          "name": "User2OrStrategyInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "scalar",
+                  "type": "Boolean",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "count",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "User2MetricSumInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "sum",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "User2WhereInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "where",
+            },
+          ],
+          "name": "User2MetricInput",
         },
         {
           "constraints": {
@@ -19476,6 +20596,46 @@ exports[`getDMMF > success > @@unique model 1`] = `
             {
               "inputTypes": [
                 {
+                  "isList": true,
+                  "location": "enumTypes",
+                  "namespace": "prisma",
+                  "type": "PostScalarFieldEnum",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "fields",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "enumTypes",
+                  "namespace": "prisma",
+                  "type": "SortOrder",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "sort",
+            },
+          ],
+          "meta": {
+            "grouping": "Post",
+          },
+          "name": "PostOrderByCoalesceInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
                   "isList": false,
                   "location": "scalar",
                   "type": "Int",
@@ -19504,6 +20664,71 @@ exports[`getDMMF > success > @@unique model 1`] = `
             "grouping": "Post",
           },
           "name": "PostAuthorIdTitleCompoundUniqueInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": true,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "PostOrderByWithRelationInput",
+                },
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "PostOrderByWithRelationInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "orderBy",
+            },
+          ],
+          "name": "PostOrUnionBranchInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "enumTypes",
+                  "namespace": "prisma",
+                  "type": "PostMetricSumField",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "field",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": true,
+                  "location": "scalar",
+                  "type": "String",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "path",
+            },
+          ],
+          "name": "PostMetricSumInput",
         },
         {
           "constraints": {
@@ -20465,6 +21690,111 @@ exports[`getDMMF > success > @@unique model 1`] = `
         },
         {
           "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": true,
+                  "location": "enumTypes",
+                  "namespace": "prisma",
+                  "type": "UserScalarFieldEnum",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "fields",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "enumTypes",
+                  "namespace": "prisma",
+                  "type": "SortOrder",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "sort",
+            },
+          ],
+          "meta": {
+            "grouping": "User",
+          },
+          "name": "UserOrderByCoalesceInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": true,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "UserOrderByWithRelationInput",
+                },
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "UserOrderByWithRelationInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "orderBy",
+            },
+          ],
+          "name": "UserOrUnionBranchInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "enumTypes",
+                  "namespace": "prisma",
+                  "type": "UserMetricSumField",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "field",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": true,
+                  "location": "scalar",
+                  "type": "String",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "path",
+            },
+          ],
+          "name": "UserMetricSumInput",
+        },
+        {
+          "constraints": {
             "maxNumFields": 1,
             "minNumFields": 1,
           },
@@ -20644,6 +21974,46 @@ exports[`getDMMF > success > @@unique model 1`] = `
             {
               "inputTypes": [
                 {
+                  "isList": true,
+                  "location": "enumTypes",
+                  "namespace": "prisma",
+                  "type": "User1ScalarFieldEnum",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "fields",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "enumTypes",
+                  "namespace": "prisma",
+                  "type": "SortOrder",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "sort",
+            },
+          ],
+          "meta": {
+            "grouping": "User1",
+          },
+          "name": "User1OrderByCoalesceInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
                   "isList": false,
                   "location": "scalar",
                   "type": "String",
@@ -20672,6 +22042,71 @@ exports[`getDMMF > success > @@unique model 1`] = `
             "grouping": "User1",
           },
           "name": "User1FirstNameLastNameCompoundUniqueInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": true,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "User1OrderByWithRelationInput",
+                },
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "User1OrderByWithRelationInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "orderBy",
+            },
+          ],
+          "name": "User1OrUnionBranchInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "enumTypes",
+                  "namespace": "prisma",
+                  "type": "User1MetricSumField",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "field",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": true,
+                  "location": "scalar",
+                  "type": "String",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "path",
+            },
+          ],
+          "name": "User1MetricSumInput",
         },
         {
           "constraints": {
@@ -20938,6 +22373,46 @@ exports[`getDMMF > success > @@unique model 1`] = `
             {
               "inputTypes": [
                 {
+                  "isList": true,
+                  "location": "enumTypes",
+                  "namespace": "prisma",
+                  "type": "User2ScalarFieldEnum",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "fields",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "enumTypes",
+                  "namespace": "prisma",
+                  "type": "SortOrder",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "sort",
+            },
+          ],
+          "meta": {
+            "grouping": "User2",
+          },
+          "name": "User2OrderByCoalesceInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
                   "isList": false,
                   "location": "scalar",
                   "type": "String",
@@ -20979,6 +22454,71 @@ exports[`getDMMF > success > @@unique model 1`] = `
             "grouping": "User2",
           },
           "name": "User2FirstNameLastNameIsAdminCompoundUniqueInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": true,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "User2OrderByWithRelationInput",
+                },
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "User2OrderByWithRelationInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "orderBy",
+            },
+          ],
+          "name": "User2OrUnionBranchInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "enumTypes",
+                  "namespace": "prisma",
+                  "type": "User2MetricSumField",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "field",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": true,
+                  "location": "scalar",
+                  "type": "String",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "path",
+            },
+          ],
+          "name": "User2MetricSumInput",
         },
         {
           "constraints": {
@@ -25362,6 +26902,33 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isRequired": false,
                   "name": "distinct",
                 },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": true,
+                      "location": "scalar",
+                      "type": "Json",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "keysetAfter",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "inputObjectTypes",
+                      "namespace": "prisma",
+                      "type": "PostOrStrategyInput",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "orStrategy",
+                },
               ],
               "isNullable": false,
               "name": "findManyPost",
@@ -25447,6 +27014,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isParameterizable": false,
                   "isRequired": false,
                   "name": "skip",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": true,
+                      "location": "inputObjectTypes",
+                      "namespace": "prisma",
+                      "type": "PostMetricInput",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "metrics",
                 },
               ],
               "isNullable": false,
@@ -25924,6 +27505,33 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isRequired": false,
                   "name": "distinct",
                 },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": true,
+                      "location": "scalar",
+                      "type": "Json",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "keysetAfter",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "inputObjectTypes",
+                      "namespace": "prisma",
+                      "type": "UserOrStrategyInput",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "orStrategy",
+                },
               ],
               "isNullable": false,
               "name": "findManyUser",
@@ -26009,6 +27617,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isParameterizable": false,
                   "isRequired": false,
                   "name": "skip",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": true,
+                      "location": "inputObjectTypes",
+                      "namespace": "prisma",
+                      "type": "UserMetricInput",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "metrics",
                 },
               ],
               "isNullable": false,
@@ -26486,6 +28108,33 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isRequired": false,
                   "name": "distinct",
                 },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": true,
+                      "location": "scalar",
+                      "type": "Json",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "keysetAfter",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "inputObjectTypes",
+                      "namespace": "prisma",
+                      "type": "User1OrStrategyInput",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "orStrategy",
+                },
               ],
               "isNullable": false,
               "name": "findManyUser1",
@@ -26571,6 +28220,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isParameterizable": false,
                   "isRequired": false,
                   "name": "skip",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": true,
+                      "location": "inputObjectTypes",
+                      "namespace": "prisma",
+                      "type": "User1MetricInput",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "metrics",
                 },
               ],
               "isNullable": false,
@@ -27048,6 +28711,33 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isRequired": false,
                   "name": "distinct",
                 },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": true,
+                      "location": "scalar",
+                      "type": "Json",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "keysetAfter",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "inputObjectTypes",
+                      "namespace": "prisma",
+                      "type": "User2OrStrategyInput",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "orStrategy",
+                },
               ],
               "isNullable": false,
               "name": "findManyUser2",
@@ -27133,6 +28823,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isParameterizable": false,
                   "isRequired": false,
                   "name": "skip",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": true,
+                      "location": "inputObjectTypes",
+                      "namespace": "prisma",
+                      "type": "User2MetricInput",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "metrics",
                 },
               ],
               "isNullable": false,
@@ -29109,6 +30813,16 @@ exports[`getDMMF > success > @@unique model 1`] = `
                 "type": "PostMaxAggregateOutputType",
               },
             },
+            {
+              "args": [],
+              "isNullable": true,
+              "name": "_metrics",
+              "outputType": {
+                "isList": true,
+                "location": "scalar",
+                "type": "Json",
+              },
+            },
           ],
           "name": "AggregatePost",
         },
@@ -29269,6 +30983,16 @@ exports[`getDMMF > success > @@unique model 1`] = `
                 "type": "UserMaxAggregateOutputType",
               },
             },
+            {
+              "args": [],
+              "isNullable": true,
+              "name": "_metrics",
+              "outputType": {
+                "isList": true,
+                "location": "scalar",
+                "type": "Json",
+              },
+            },
           ],
           "name": "AggregateUser",
         },
@@ -29407,6 +31131,16 @@ exports[`getDMMF > success > @@unique model 1`] = `
                 "location": "outputObjectTypes",
                 "namespace": "prisma",
                 "type": "User1MaxAggregateOutputType",
+              },
+            },
+            {
+              "args": [],
+              "isNullable": true,
+              "name": "_metrics",
+              "outputType": {
+                "isList": true,
+                "location": "scalar",
+                "type": "Json",
               },
             },
           ],
@@ -29567,6 +31301,16 @@ exports[`getDMMF > success > @@unique model 1`] = `
                 "location": "outputObjectTypes",
                 "namespace": "prisma",
                 "type": "User2MaxAggregateOutputType",
+              },
+            },
+            {
+              "args": [],
+              "isNullable": true,
+              "name": "_metrics",
+              "outputType": {
+                "isList": true,
+                "location": "scalar",
+                "type": "Json",
               },
             },
           ],
@@ -30383,9 +32127,9 @@ exports[`getDMMF > success > @@unique model 1`] = `
 }
 `;
 
-exports[`getDMMF > success > big schema read 1`] = `178601452`;
+exports[`getDMMF > success > big schema read 1`] = `194788954`;
 
-exports[`getDMMF > success > chinook introspected schema 1`] = `1112287`;
+exports[`getDMMF > success > chinook introspected schema 1`] = `1112822`;
 
 exports[`getDMMF > success > if a datamodel is provided, succeeds even when a non-existing datamodel path is given 2`] = `
 {
@@ -37132,7 +38876,7 @@ exports[`getDMMF > success > multiple files 1`] = `
 }
 `;
 
-exports[`getDMMF > success > odoo introspected schema 1`] = `151317748`;
+exports[`getDMMF > success > odoo introspected schema 1`] = `152056665`;
 
 exports[`getDMMF > success > simple model, mongodb 1`] = `
 {
@@ -50445,6 +52189,12 @@ exports[`getDMMF > success > simple model, postgresql 2`] = `
             "insensitive",
           ],
         },
+        {
+          "name": "AMetricSumField",
+          "values": [
+            "id",
+          ],
+        },
       ],
     },
     "fieldRefTypes": {
@@ -50820,6 +52570,20 @@ exports[`getDMMF > success > simple model, postgresql 2`] = `
               "isRequired": false,
               "name": "name",
             },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "AOrderByCoalesceInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "_coalesce",
+            },
           ],
           "meta": {
             "grouping": "A",
@@ -50927,6 +52691,79 @@ exports[`getDMMF > success > simple model, postgresql 2`] = `
             "source": "A",
           },
           "name": "AWhereUniqueInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": true,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "AOrUnionBranchInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "union",
+            },
+          ],
+          "name": "AOrStrategyInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "scalar",
+                  "type": "Boolean",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "count",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "AMetricSumInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "sum",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "AWhereInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "where",
+            },
+          ],
+          "name": "AMetricInput",
         },
         {
           "constraints": {
@@ -51849,6 +53686,111 @@ exports[`getDMMF > success > simple model, postgresql 2`] = `
             },
           ],
           "name": "StringFilter",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": true,
+                  "location": "enumTypes",
+                  "namespace": "prisma",
+                  "type": "AScalarFieldEnum",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "fields",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "enumTypes",
+                  "namespace": "prisma",
+                  "type": "SortOrder",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "sort",
+            },
+          ],
+          "meta": {
+            "grouping": "A",
+          },
+          "name": "AOrderByCoalesceInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": true,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "AOrderByWithRelationInput",
+                },
+                {
+                  "isList": false,
+                  "location": "inputObjectTypes",
+                  "namespace": "prisma",
+                  "type": "AOrderByWithRelationInput",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "orderBy",
+            },
+          ],
+          "name": "AOrUnionBranchInput",
+        },
+        {
+          "constraints": {
+            "maxNumFields": null,
+            "minNumFields": null,
+          },
+          "fields": [
+            {
+              "inputTypes": [
+                {
+                  "isList": false,
+                  "location": "enumTypes",
+                  "namespace": "prisma",
+                  "type": "AMetricSumField",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": true,
+              "name": "field",
+            },
+            {
+              "inputTypes": [
+                {
+                  "isList": true,
+                  "location": "scalar",
+                  "type": "String",
+                },
+              ],
+              "isNullable": false,
+              "isParameterizable": false,
+              "isRequired": false,
+              "name": "path",
+            },
+          ],
+          "name": "AMetricSumInput",
         },
         {
           "constraints": {
@@ -54051,6 +55993,33 @@ exports[`getDMMF > success > simple model, postgresql 2`] = `
                   "isRequired": false,
                   "name": "distinct",
                 },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": true,
+                      "location": "scalar",
+                      "type": "Json",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "keysetAfter",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "inputObjectTypes",
+                      "namespace": "prisma",
+                      "type": "AOrStrategyInput",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "orStrategy",
+                },
               ],
               "isNullable": false,
               "name": "findManyA",
@@ -54136,6 +56105,20 @@ exports[`getDMMF > success > simple model, postgresql 2`] = `
                   "isParameterizable": false,
                   "isRequired": false,
                   "name": "skip",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": true,
+                      "location": "inputObjectTypes",
+                      "namespace": "prisma",
+                      "type": "AMetricInput",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "metrics",
                 },
               ],
               "isNullable": false,
@@ -54859,6 +56842,16 @@ exports[`getDMMF > success > simple model, postgresql 2`] = `
                 "location": "outputObjectTypes",
                 "namespace": "prisma",
                 "type": "AMaxAggregateOutputType",
+              },
+            },
+            {
+              "args": [],
+              "isNullable": true,
+              "name": "_metrics",
+              "outputType": {
+                "isList": true,
+                "location": "scalar",
+                "type": "Json",
               },
             },
           ],

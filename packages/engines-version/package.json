@@ -21,7 +21,7 @@
   },
   "bugs": "https://github.com/alexbaretta/prisma/issues",
   "prisma": {
-    "enginesVersion": "03842a04c01d7d467637d41aa3c26a76d0af90fb"
+    "enginesVersion": "845462a82531e17183a88e989099b2f67955e397"
   },
   "files": [
     "index.js",

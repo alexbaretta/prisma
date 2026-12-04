@@ -23,9 +23,9 @@
     "@prisma-lossless/get-platform": "7.10.1-lossless.3"
   },
   "optionalDependencies": {
-    "@prisma-lossless/schema-engine-darwin-arm64": "7.10.1-lossless.2",
-    "@prisma-lossless/schema-engine-linux-arm64-openssl-3.0.x": "7.10.1-lossless.2",
-    "@prisma-lossless/schema-engine-linux-x64-openssl-3.0.x": "7.10.1-lossless.2"
+    "@prisma-lossless/schema-engine-darwin-arm64": "7.10.1-lossless.3",
+    "@prisma-lossless/schema-engine-linux-arm64-openssl-3.0.x": "7.10.1-lossless.3",
+    "@prisma-lossless/schema-engine-linux-x64-openssl-3.0.x": "7.10.1-lossless.3"
   },
   "scripts": {
     "dev": "DEV=true tsx helpers/build.ts",

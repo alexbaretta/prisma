@@ -204,7 +204,7 @@
     "@prisma-lossless/migrate": "7.10.1-lossless.3",
     "@prisma-lossless/param-graph": "7.10.1-lossless.3",
     "@prisma-lossless/param-graph-builder": "7.10.1-lossless.3",
-    "@prisma-lossless/query-compiler-wasm": "7.10.1-lossless.5",
+    "@prisma-lossless/query-compiler-wasm": "7.10.1-lossless.6",
     "@prisma-lossless/query-plan-executor": "7.10.1-lossless.3",
     "@prisma-lossless/sqlcommenter": "7.10.1-lossless.3",
     "@prisma-lossless/sqlcommenter-trace-context": "7.10.1-lossless.3",
