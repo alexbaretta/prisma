@@ -1,6 +1,6 @@
 {
   "name": "@prisma-lossless/adapter-better-sqlite3",
-  "version": "7.10.1-lossless.4",
+  "version": "7.10.1-lossless.5",
   "description": "Prisma's driver adapter for better-sqlite3, a fast SQLite3 driver for JavaScript runtimes",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
@@ -36,7 +36,7 @@
   "license": "Apache-2.0",
   "sideEffects": false,
   "dependencies": {
-    "@prisma-lossless/driver-adapter-utils": "7.10.1-lossless.4",
+    "@prisma-lossless/driver-adapter-utils": "7.10.1-lossless.5",
     "better-sqlite3": "^12.6.0"
   },
   "devDependencies": {

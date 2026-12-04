@@ -1,6 +1,6 @@
 {
   "name": "@prisma-lossless/json-protocol",
-  "version": "7.10.1-lossless.4",
+  "version": "7.10.1-lossless.5",
   "description": "JSON protocol types for Prisma",
   "main": "dist/index.js",
   "module": "dist/index.mjs",

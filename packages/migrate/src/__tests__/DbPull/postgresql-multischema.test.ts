@@ -79,7 +79,7 @@ describeMatrix(postgresOnly, 'postgresql-multischema', () => {
       Validation Error Count: 1
       [Context: getConfig]
 
-      Prisma CLI Version : 7.10.1-lossless.4"
+      Prisma CLI Version : 7.10.1-lossless.5"
     `)
 
     expect(ctx.mocked['console.error'].mock.calls.join('\n')).toMatchInlineSnapshot(`""`)

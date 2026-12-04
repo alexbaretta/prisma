@@ -47,7 +47,7 @@ test('@<version>', async () => {
             "loadedFromFile": null,
           },
           {
-            "cliVersion": "7.10.1-lossless.4",
+            "cliVersion": "7.10.1-lossless.5",
           },
         ],
       ],
@@ -79,7 +79,7 @@ test('@latest', async () => {
             "loadedFromFile": null,
           },
           {
-            "cliVersion": "7.10.1-lossless.4",
+            "cliVersion": "7.10.1-lossless.5",
           },
         ],
       ],
@@ -114,7 +114,7 @@ test('autoinstall', async () => {
             "loadedFromFile": null,
           },
           {
-            "cliVersion": "7.10.1-lossless.4",
+            "cliVersion": "7.10.1-lossless.5",
           },
         ],
       ],

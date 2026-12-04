@@ -1762,6 +1762,17 @@ to 7.10.1-lossless.5, full repo-root tests and build, publish dry run;
 the user approves the npm publish commands; consumer smoke test.
 ```
 
+Progress (H-R2), 2026-12-03: schema-engine 7.10.1-lossless.4 is on
+npm for all three platforms (shasums match the local builds; the
+installed darwin binary is byte-identical). The tree pins it, sets
+enginesVersion to c9604f95aff, and carries the fork at
+7.10.1-lossless.5 (wasm stays .6). The first gate found H-20; the
+final gate on the committed tree: build 44/44; 36 failures, exactly
+the recorded baseline (none new, none gone); functional suites pass
+with js_pg (110) and js_better_sqlite3 (62); publish dry run passes.
+Pending: the user runs `pnpm publish-lossless-public`; then npm
+verification and the consumer smoke test.
+
 ### [ ] Tasklet H-T2: Tags
 
 ```

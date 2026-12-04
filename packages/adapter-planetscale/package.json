@@ -1,6 +1,6 @@
 {
   "name": "@prisma-lossless/adapter-planetscale",
-  "version": "7.10.1-lossless.4",
+  "version": "7.10.1-lossless.5",
   "description": "Prisma's driver adapter for \"@planetscale/database\"",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
@@ -37,7 +37,7 @@
   "sideEffects": false,
   "dependencies": {
     "@planetscale/database": "^1.19.0",
-    "@prisma-lossless/driver-adapter-utils": "7.10.1-lossless.4",
+    "@prisma-lossless/driver-adapter-utils": "7.10.1-lossless.5",
     "async-mutex": "0.5.0"
   },
   "devDependencies": {

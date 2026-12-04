@@ -1,6 +1,6 @@
 {
   "name": "@prisma-lossless/client-common",
-  "version": "7.10.1-lossless.4",
+  "version": "7.10.1-lossless.5",
   "description": "This package is intended for Prisma's internal use",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
@@ -24,12 +24,12 @@
   },
   "license": "Apache-2.0",
   "dependencies": {
-    "@prisma-lossless/client-engine-runtime": "7.10.1-lossless.4",
-    "@prisma-lossless/dmmf": "7.10.1-lossless.4",
-    "@prisma-lossless/driver-adapter-utils": "7.10.1-lossless.4",
-    "@prisma-lossless/generator": "7.10.1-lossless.4",
-    "@prisma-lossless/internals": "7.10.1-lossless.4",
-    "@prisma-lossless/param-graph": "7.10.1-lossless.4"
+    "@prisma-lossless/client-engine-runtime": "7.10.1-lossless.5",
+    "@prisma-lossless/dmmf": "7.10.1-lossless.5",
+    "@prisma-lossless/driver-adapter-utils": "7.10.1-lossless.5",
+    "@prisma-lossless/generator": "7.10.1-lossless.5",
+    "@prisma-lossless/internals": "7.10.1-lossless.5",
+    "@prisma-lossless/param-graph": "7.10.1-lossless.5"
   },
   "scripts": {
     "dev": "DEV=true tsx helpers/build.ts",

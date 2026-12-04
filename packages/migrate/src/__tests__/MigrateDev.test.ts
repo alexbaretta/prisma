@@ -89,7 +89,7 @@ describe('common', () => {
         Validation Error Count: 1
         [Context: getConfig]
 
-        Prisma CLI Version : 7.10.1-lossless.4"
+        Prisma CLI Version : 7.10.1-lossless.5"
       `)
     }
 
@@ -118,7 +118,7 @@ describe('common', () => {
         Validation Error Count: 1
         [Context: getConfig]
 
-        Prisma CLI Version : 7.10.1-lossless.4"
+        Prisma CLI Version : 7.10.1-lossless.5"
       `)
     }
     expect(ctx.normalizedCapturedStdout()).toMatchInlineSnapshot(`""`)
