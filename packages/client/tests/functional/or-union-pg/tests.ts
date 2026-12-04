@@ -1,9 +1,11 @@
+// The generated client is resolved only when a suite runs, so lint sees its types as `any`.
+/* eslint-disable @typescript-eslint/no-redundant-type-constituents */
 import { expectTypeOf } from 'expect-type'
 
 import { NewPrismaClient } from '../_utils/types'
 import testMatrix from './_matrix'
 // @ts-ignore
-import type { PrismaClient } from './generated/prisma/client'
+import type { Prisma as PrismaNamespace, PrismaClient } from './generated/prisma/client'
 
 declare let prisma: PrismaClient
 declare const newPrismaClient: NewPrismaClient<PrismaClient, typeof PrismaClient>
@@ -107,6 +109,21 @@ testMatrix.setupTestSuite(
           take: 2,
         }),
       ).rejects.toThrow('`keysetAfter[0]` does not match the type of `aAt` (DateTime).')
+    })
+
+    // H-17: a function forwarding a declared findMany args value (keysetAfter optional, orderBy
+    // not a literal) must compile, also under exactOptionalPropertyTypes; only a concrete
+    // keysetAfter tuple is checked against the call's orderBy.
+    test('forwarding typed findMany args compiles', async () => {
+      const forward = (args: PrismaNamespace.AttemptFindManyArgs) => prisma.attempt.findMany(args)
+      const forwardKeyset = (args: PrismaNamespace.AttemptFindManyArgs & { keysetAfter: string[] }) =>
+        prisma.attempt.findMany(args)
+
+      await prisma.attempt.create({ data: { id: 'f1', scopeId: 'h17', n: 1, fineAt: new Date(base) } })
+      expect(await forward({ where: { id: 'f1' }, orderBy: [{ id: 'asc' }] })).toHaveLength(1)
+      expect(
+        await forwardKeyset({ where: { scopeId: 'h17' }, orderBy: [{ id: 'asc' }], keysetAfter: ['f0'] }),
+      ).toHaveLength(1)
     })
 
     test('a row two branches return appears once', async () => {

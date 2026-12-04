@@ -136,16 +136,30 @@ export type KeysetValues<S, O> = O extends readonly unknown[]
   : [KeysetKeyValue<S, O>]
 
 /**
- * Prisma Lossless fork (H-12 P3): `{}` when the call's `keysetAfter` matches its orderBy keys,
+ * Prisma Lossless fork (H-12 P3, H-17): `{}` when the call's `keysetAfter` matches its orderBy keys,
  * else `{ keysetAfter: <expected tuple> }`, which the call's arguments then fail to satisfy.
+ *
+ * Only a concrete keyset is checked: a `keysetAfter` the call's arguments always carry, typed as a
+ * fixed-length tuple. Arguments of a declared type (a function forwarding a `FindManyArgs` value,
+ * whose `keysetAfter` is optional and whose `orderBy` is not a literal) and keysets of a
+ * variable-length array type are left to the query compiler's runtime check.
  */
 export type KeysetAfterCheck<T, P extends OperationPayload> = 'keysetAfter' extends keyof T
   ? 'orderBy' extends keyof T
-    ? NonNullable<KeysetArg<T, 'keysetAfter'>> extends KeysetValues<P['scalars'], NonNullable<KeysetArg<T, 'orderBy'>>>
+    ? {} extends Pick<T, Extract<'keysetAfter', keyof T>>
       ? {}
-      : { keysetAfter: KeysetValues<P['scalars'], NonNullable<KeysetArg<T, 'orderBy'>>> }
+      : IsFixedLengthTuple<NonNullable<KeysetArg<T, 'keysetAfter'>>> extends true
+        ? NonNullable<KeysetArg<T, 'keysetAfter'>> extends KeysetValues<
+            P['scalars'],
+            NonNullable<KeysetArg<T, 'orderBy'>>
+          >
+          ? {}
+          : { keysetAfter: KeysetValues<P['scalars'], NonNullable<KeysetArg<T, 'orderBy'>>> }
+        : {}
     : {}
   : {}
+/** Whether `A` is a tuple of a known length (not `X[]` or `[X, ...X[]]`). */
+type IsFixedLengthTuple<A> = A extends readonly unknown[] ? (number extends A['length'] ? false : true) : false
 /** Keyed access to the call's arguments (see `KeysetKeyValue`). */
 type KeysetArg<T, K extends string> = T[Extract<K, keyof T>]
 

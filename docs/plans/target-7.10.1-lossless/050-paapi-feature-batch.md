@@ -1474,6 +1474,48 @@ snapshots pass with no new snapshot files; quaint doc tests;
 `make pedantic` clean; runtime utils 19; database-time functional 21
 on PostgreSQL and 3 on SQLite, types for both.
 
+### [DONE] Tasklet H-17: Keyset check on forwarded findMany args
+
+```
+Regression in 7.10.1-lossless.4 reported by the PAAPI session
+(2026-12-03): a function forwarding a declared XFindManyArgs value to
+findMany fails to compile (TS2379 / TS2345), because KeysetAfterCheck
+(H-12 P3) checks keysetAfter even when it is optional and orderBy is
+not a literal, deriving a never tuple. Check only a concrete keyset.
+```
+
+Pre-implementation review (H-17), 2026-12-03:
+
+- Problem: with T the declared args type, `keysetAfter` is optional and
+  its type the wide `readonly [KeysetValue, ...KeysetValue[]]`;
+  `KeysetValues` of a non-literal orderBy collapses to never-tuples,
+  so the check yields a required `{ keysetAfter: never... }` that no
+  forwarded value satisfies. Reproduced in or-union-pg with both
+  generators, with and without exactOptionalPropertyTypes (so it hits
+  every consumer that forwards typed args, not only strict ones).
+- Contract: the compile-time keyset check applies to a keyset the call
+  certainly carries (a required `keysetAfter`) typed as a fixed-length
+  tuple; anything else is validated at runtime by the query compiler
+  (H-12 P3's per-key type check), as before.
+- Layer: the client's result types (`KeysetAfterCheck` in Result.ts),
+  shared by both generators.
+- Rejected: dropping the check (loses the wrong-order compile error);
+  special-casing the declared args type by name (generator coupling);
+  telling consumers to `Omit` keysetAfter (hides the defect).
+- Validation: or-union-pg gains a test with two forwarding functions
+  (plain args; args with a `string[]` keyset) that failed to compile
+  before and compile and run after; the existing @ts-expect-error for
+  a wrong keyset order still errors.
+
+Post-implementation review (H-17), 2026-12-03: `KeysetAfterCheck`
+returns `{}` when `keysetAfter` is optional in T (`{} extends Pick`)
+or not a fixed-length tuple (`number extends length`); the existing
+check is unchanged otherwise. Evidence: or-union-pg 8/8 with
+prisma-client-js and prisma-client-ts, functional types pass for
+both, and the suite's generated tests compile with zero errors with
+exactOptionalPropertyTypes off and on (both errors before the fix in
+both modes); the wrong-order @ts-expect-error still fires.
+
 ### [ ] Tasklet H-R2: Release 7.10.1-lossless.5
 
 ```
