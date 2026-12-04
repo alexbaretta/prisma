@@ -51,6 +51,33 @@ pnpm add @prisma-lossless/client@7.10.1-lossless.4 \
 pnpm add -D @prisma-lossless/cli@7.10.1-lossless.4
 ```
 
+## Breaking Changes for Fork Users
+
+These changes affect projects already on an earlier lossless release.
+
+### From the 7.8.0-based releases
+
+- `@prisma-lossless/adapter-pg` (upstream Prisma 7.10.0, prisma#29587):
+  a unique-constraint violation (PostgreSQL SQLSTATE `23505`) now
+  reports the violated constraint as `constraint: { index: <name> }`
+  whenever PostgreSQL names it, like foreign-key violations already
+  did. `constraint: { fields }`, parsed from the error detail, remains
+  only as the fallback when no constraint name is reported. Code that
+  reads `constraint.fields` stops matching without an error: read
+  `constraint.index` instead. The name tells apart unique indexes on
+  the same columns, such as a full and a partial unique index.
+
+### From 7.10.1-lossless.2 and 7.10.1-lossless.3
+
+- `Prisma.dbClock()` is removed. Use `Prisma.statementTime()` (the same
+  per-statement `clock_timestamp()`) or `Prisma.transactionTime()`
+  (`now()`, fixed when the transaction starts); see "Database Time" in
+  `docs/lossless-json-fork.md`.
+- On PostgreSQL, `@default(now())` and `@updatedAt` are filled by the
+  database with its transaction time `now()` instead of the client's
+  clock, so every row and statement of one transaction gets the same
+  instant.
+
 ## Import Changes
 
 Update runtime imports:
