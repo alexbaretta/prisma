@@ -126,6 +126,18 @@ testMatrix.setupTestSuite(
       ).toHaveLength(1)
     })
 
+    test('unknown argument keys stay type errors on findMany (H-20)', () => {
+      // The keyset check must not absorb the call's arguments: excess keys keep failing to compile.
+      const unknownNested = () =>
+        // @ts-expect-error `asd` is not a field of Attempt
+        prisma.attempt.findMany({ where: { OR: [{ asd: true }] }, orderBy: [{ id: 'asc' }] })
+      const unknownTopLevel = () =>
+        // @ts-expect-error `asd` is not a findMany argument
+        prisma.attempt.findMany({ orderBy: [{ id: 'asc' }], keysetAfter: ['f0'], asd: true })
+      expect(typeof unknownNested).toBe('function')
+      expect(typeof unknownTopLevel).toBe('function')
+    })
+
     test('a row two branches return appears once', async () => {
       const overlap = {
         where: { scopeId: 's', OR: [{ n: { gte: 5 } }, { n: { lte: 7 } }] },

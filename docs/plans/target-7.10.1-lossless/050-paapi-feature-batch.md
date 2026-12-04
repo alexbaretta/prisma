@@ -1703,6 +1703,54 @@ out client instead of `pool.query`. A broad js_pg functional run
 database-time, or-union-pg, JSON, tracing, driver-adapters,
 extensions, decimal) passes 287/287; adapter-pg builds.
 
+### [DONE] Tasklet H-20: Excess-key errors on findMany
+
+```
+Regression found by the 7.10.1-lossless.5 release gate (2026-12-03):
+the upstream client type tests selectRelationCount and
+unhappy-nested-or ("Expected an error, but found none") fail. An
+unknown nested key in findMany's arguments no longer fails to compile.
+
+Root cause (H-12 P3): the generated findMany carries the keyset check
+as an inferred type parameter, `KeysetAfterValidator extends
+KeysetAfterCheck<T, P>`, intersected naked into `args`. TypeScript
+infers that parameter as the whole argument object, so the excess
+keys sit inside the parameter's own type and are never reported.
+Before H-17 the error still appeared by accident: an unknown nested
+key makes T fall back to the declared FindManyArgs, on which the old
+check failed and demanded a `keysetAfter`.
+
+Fix: both generators intersect `KeysetAfterCheck<T, P>` into `args`
+directly, with no type parameter (upstream's dependency validators
+are unchanged). or-union-pg gains a guard that unknown nested and
+top-level keys stay type errors on a keyset call.
+```
+
+Pre-implementation review (H-20), 2026-12-03:
+
+- Problem: excess-property errors are lost on every generated
+  findMany of a model with keysetAfter (all PostgreSQL models).
+- Contract: the fork's keyset check adds a constraint to findMany's
+  arguments; it must not weaken TypeScript's checking of them.
+- Layer: the client generators (both), which emit the signature.
+- Rejected: reverting H-17 (brings back the forwarding regression and
+  keeps excess checks only by accident); reshaping KeysetAfterCheck
+  (tested: even `KeysetAfterCheck = {}` loses the error, so the type
+  parameter itself is the cause).
+- Validation: the two upstream type tests fail with the H-17 tree
+  and pass after; a tsc repro over the generated client shows unknown
+  nested and top-level keys erroring, forwarded args compiling, a
+  matching keyset compiling and a mistyped keyset erroring.
+
+Post-implementation review (H-20), 2026-12-03: the keyset check is a
+type in `args`, not a generic parameter, so the call's argument type
+is inferred only into T as upstream does; the wrong-type keyset error
+and the H-17 forwarding case are unchanged. Evidence: client type
+tests 26/26; generator tests js 21/21, ts 50/50; or-union-pg 9/9 with
+prisma-client-js and prisma-client-ts, and its generated tests
+compile with zero errors with exactOptionalPropertyTypes off and on,
+including the two new @ts-expect-error guards.
+
 ### [ ] Tasklet H-R2: Release 7.10.1-lossless.5
 
 ```

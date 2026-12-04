@@ -643,12 +643,16 @@ ${ts.stringify(buildFluentWrapperDefinition(name, this.outputType, this.context)
 function buildModelDelegateMethod(modelName: string, actionName: DMMF.ModelAction, context: GenerateContext) {
   const mapping = context.dmmf.mappingsMap[modelName] ?? { model: modelName, plural: `${modelName}s` }
   const modelOrType = context.dmmf.typeAndModelMap[modelName]
-  const dependencyValidators = getNonAggregateMethodDependencyValidations(mapping, actionName, context)
+  const { validators: dependencyValidators, checks } = getNonAggregateMethodDependencyValidations(
+    mapping,
+    actionName,
+    context,
+  )
 
   const method = ts
     .method(actionName)
     .setDocComment(ts.docComment(getMethodJSDocBody(actionName, mapping, modelOrType)))
-    .addParameter(getNonAggregateMethodArgs(modelName, actionName, dependencyValidators))
+    .addParameter(getNonAggregateMethodArgs(modelName, actionName, dependencyValidators, checks))
     .setReturnType(getReturnType({ modelName, actionName }))
 
   const generic = getNonAggregateMethodGenericParam(modelName, actionName)
@@ -667,10 +671,15 @@ function getNonAggregateMethodArgs(
   modelName: string,
   actionName: DMMF.ModelAction,
   dependencyValidators: ts.GenericParameter[],
+  checks: ts.TypeBuilder[],
 ) {
   const makeParameter = (type: ts.TypeBuilder) => {
-    if (dependencyValidators.length > 0) {
-      type = ts.intersectionType([type, ...dependencyValidators.map((validator) => ts.namedType(validator.name))])
+    if (dependencyValidators.length > 0 || checks.length > 0) {
+      type = ts.intersectionType([
+        type,
+        ...dependencyValidators.map((validator) => ts.namedType(validator.name)),
+        ...checks,
+      ])
     }
     return ts.parameter('args', type)
   }
@@ -730,7 +739,7 @@ function getNonAggregateMethodDependencyValidations(
   modelMapping: DMMF.ModelMapping,
   actionName: DMMF.ModelAction,
   context: GenerateContext,
-): ts.GenericParameter[] {
+): DependencyValidations {
   const outputFieldName = modelMapping[actionName]
   if (!outputFieldName) {
     throw new Error(`Missing mapping for ${modelMapping.model}.${actionName}`)
@@ -745,18 +754,19 @@ function getNonAggregateMethodDependencyValidations(
   }
 
   const validators: ts.GenericParameter[] = []
+  const checks: ts.TypeBuilder[] = []
 
-  // Prisma Lossless fork (H-12 P3): keysetAfter is checked against the call's orderBy keys.
+  // Prisma Lossless fork (H-12 P3, H-20): keysetAfter is checked against the call's orderBy keys. The
+  // check is intersected into `args` directly: as an inferred type parameter it would be inferred as
+  // the whole argument object and disable TypeScript's excess-property errors on the call.
   if (actionName === DMMF.ModelAction.findMany && outputField.args.some((arg) => arg.name === 'keysetAfter')) {
-    validators.push(
-      ts.genericParameter('KeysetAfterValidator').extends(
-        ts
-          .namedType('$Result.KeysetAfterCheck')
-          .addGenericArgument(ts.namedType('T'))
-          .addGenericArgument(
-            ts.namedType(getPayloadName(modelMapping.model)).addGenericArgument(extArgsParam.toArgument()),
-          ),
-      ),
+    checks.push(
+      ts
+        .namedType('$Result.KeysetAfterCheck')
+        .addGenericArgument(ts.namedType('T'))
+        .addGenericArgument(
+          ts.namedType(getPayloadName(modelMapping.model)).addGenericArgument(extArgsParam.toArgument()),
+        ),
     )
   }
 
@@ -785,7 +795,16 @@ function getNonAggregateMethodDependencyValidations(
     )
   }
 
-  return validators
+  return { validators, checks }
+}
+
+/**
+ * Upstream's dependency validators (generic parameters), and the fork's argument checks (types
+ * intersected into `args`).
+ */
+type DependencyValidations = {
+  validators: ts.GenericParameter[]
+  checks: ts.TypeBuilder[]
 }
 
 type GetReturnTypeOptions = {
