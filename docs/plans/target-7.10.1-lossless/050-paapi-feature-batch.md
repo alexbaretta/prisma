@@ -1626,7 +1626,7 @@ pass. Repo-root `pnpm build` 44/44; config 150/150, cli 285/285;
 internals and migrate fail only their recorded environment tests
 (MySQL/SQL Server createDatabase; migrate's 33 all in the baseline).
 
-### [ ] Tasklet H-19: pg connection loss as ConnectionClosed
+### [DONE] Tasklet H-19: pg connection loss as ConnectionClosed
 
 ```
 Request from the PAAPI session (proposed 2026-12-03; taken up under
@@ -1681,6 +1681,27 @@ Pre-implementation review (H-19), 2026-12-03:
 - Validation: unit tests above fail before the change (the error is
   rethrown untyped) and pass after; the functional test shows the
   real pg ordering.
+
+Post-implementation review (H-19), 2026-12-03: the classification
+rests on the client's `error` event, never on message text;
+ConnectionLossWatch listens only while the adapter owns the client
+(one pool query, or one transaction) and is removed afterwards. The
+pool path does what pool.query did (connect, query, release, and
+release(error) on failure, which discards the client), so pool
+behaviour is unchanged; executeScript shares it. Coded errors keep
+their mapping, so a `57P01` delivered as the active query's error is
+still a `postgres` error. Raw queries keep upstream's P2010 and carry
+the ConnectionClosed driver adapter error in meta. Evidence: a probe
+against PostgreSQL 18 shows pg emitting `error` (57P01, then
+"Connection terminated unexpectedly") before the next query fails
+with "not queryable"; the functional suite adapter-pg-connection-closed
+fails 2/3 without the change (P2010 with an untyped error) and passes
+3/3 with it; adapter-pg unit tests 89/89 (5 of the new ones failed
+before the change); the two statement-name tests now stub the checked-
+out client instead of `pool.query`. A broad js_pg functional run
+(\_example, batch-transaction, interactive-transactions, raw-queries,
+database-time, or-union-pg, JSON, tracing, driver-adapters,
+extensions, decimal) passes 287/287; adapter-pg builds.
 
 ### [ ] Tasklet H-R2: Release 7.10.1-lossless.5
 

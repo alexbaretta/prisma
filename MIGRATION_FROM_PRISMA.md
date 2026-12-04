@@ -78,6 +78,13 @@ These changes affect projects already on an earlier lossless release.
   (for example a misspelled key or a hook without `check`) with
   "Invalid Prisma config passed to defineConfig()". Earlier releases
   dropped unknown keys silently.
+- `@prisma-lossless/adapter-pg`: a query on a connection that
+  node-postgres has lost ("Connection terminated unexpectedly", "Client
+  has encountered a connection error and is not queryable") now fails
+  with the driver adapter error `ConnectionClosed`: P1017 ("Server has
+  closed the connection.") for model queries, and P2010 with
+  `meta.driverAdapterError.cause.kind === 'ConnectionClosed'` for raw
+  queries. Earlier releases rethrew pg's untyped error.
 
 ### From 7.10.1-lossless.2 and 7.10.1-lossless.3
 

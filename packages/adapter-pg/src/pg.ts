@@ -29,7 +29,33 @@ const debug = Debug('prisma:driver-adapter:pg')
 type StdClient = pg.Pool
 type TransactionClient = pg.PoolClient
 
-class PgQueryable<ClientT extends StdClient | TransactionClient> implements SqlQueryable {
+/**
+ * Prisma Lossless fork (H-19): whether a pg client has lost its connection. pg emits `error` on a client
+ * only when its connection fails, and then fails the client's queries with errors that carry no code
+ * ("Connection terminated unexpectedly", "Client has encountered a connection error and is not
+ * queryable"). The event is emitted before the pending query is failed, so `lost` is set by the time
+ * the query's rejection is handled.
+ */
+class ConnectionLossWatch {
+  #lost = false
+  readonly #onError = () => {
+    this.#lost = true
+  }
+
+  constructor(private readonly client: Pick<pg.PoolClient, 'on' | 'removeListener'>) {
+    client.on('error', this.#onError)
+  }
+
+  get lost(): boolean {
+    return this.#lost
+  }
+
+  stop(): void {
+    this.client.removeListener('error', this.#onError)
+  }
+}
+
+abstract class PgQueryable<ClientT extends StdClient | TransactionClient> implements SqlQueryable {
   readonly provider = 'postgres'
   readonly adapterName = packageName
 
@@ -103,32 +129,36 @@ class PgQueryable<ClientT extends StdClient | TransactionClient> implements SqlQ
     const { sql, args } = query
     const values = args.map((arg, i) => mapArg(arg, query.argTypes[i]))
 
-    try {
-      const result = await this.client.query({
-        name: this.pgOptions?.statementNameGenerator?.(query),
-        text: sql,
-        values,
-        rowMode: 'array',
-        types: {
-          getTypeParser: (oid: number, format?) => {
-            if (format === 'text' && customParsers[oid]) {
-              return customParsers[oid]
-            }
+    return this.runQuery({
+      name: this.pgOptions?.statementNameGenerator?.(query),
+      text: sql,
+      values,
+      rowMode: 'array',
+      types: {
+        getTypeParser: (oid: number, format?) => {
+          if (format === 'text' && customParsers[oid]) {
+            return customParsers[oid]
+          }
 
-            return types.getTypeParser(oid, format)
-          },
+          return types.getTypeParser(oid, format)
         },
-      })
-
-      return result
-    } catch (e) {
-      this.onError(e)
-    }
+      },
+    })
   }
 
-  protected onError(error: unknown): never {
+  /**
+   * Prisma Lossless fork (H-19): runs one query on a client watched for connection loss, converting
+   * its failure with `onError`.
+   */
+  protected abstract runQuery(config: pg.QueryArrayConfig): Promise<pg.QueryArrayResult<any>>
+
+  /**
+   * Converts a failure to a DriverAdapterError. `connectionLost` (H-19) tells whether the client the
+   * failure came from had lost its connection.
+   */
+  protected onError(error: unknown, connectionLost = false): never {
     debug('Error in performIO: %O', error)
-    throw new DriverAdapterError(convertDriverError(error))
+    throw new DriverAdapterError(convertDriverError(error, connectionLost))
   }
 }
 
@@ -136,23 +166,32 @@ class PgTransaction extends PgQueryable<TransactionClient> implements Transactio
   constructor(
     client: pg.PoolClient,
     readonly options: TransactionOptions,
-    readonly pgOptions?: PrismaPgOptions,
-    readonly cleanup?: () => void,
+    readonly pgOptions: PrismaPgOptions | undefined,
+    readonly cleanup: () => void,
+    private readonly connectionLoss: ConnectionLossWatch,
   ) {
     super(client, pgOptions)
+  }
+
+  protected async runQuery(config: pg.QueryArrayConfig): Promise<pg.QueryArrayResult<any>> {
+    try {
+      return await this.client.query(config)
+    } catch (error) {
+      this.onError(error, this.connectionLoss.lost)
+    }
   }
 
   async commit(): Promise<void> {
     debug(`[js::commit]`)
 
-    this.cleanup?.()
+    this.cleanup()
     this.client.release()
   }
 
   async rollback(): Promise<void> {
     debug(`[js::rollback]`)
 
-    this.cleanup?.()
+    this.cleanup()
     this.client.release()
   }
 
@@ -220,13 +259,15 @@ export class PrismaPgAdapter extends PgQueryable<StdClient> implements SqlDriver
       this.pgOptions?.onConnectionError?.(err)
     }
     conn.on('error', onError)
+    const connectionLoss = new ConnectionLossWatch(conn)
 
     const cleanup = () => {
       conn.removeListener('error', onError)
+      connectionLoss.stop()
     }
 
     try {
-      const tx = new PgTransaction(conn, options, this.pgOptions, cleanup)
+      const tx = new PgTransaction(conn, options, this.pgOptions, cleanup, connectionLoss)
       // One statement carries the whole transaction mode: no separate SET TRANSACTION.
       await tx.executeRaw({ sql: renderBeginStatement(startOptions), args: [], argTypes: [] })
       return tx
@@ -246,11 +287,27 @@ export class PrismaPgAdapter extends PgQueryable<StdClient> implements SqlDriver
       .filter((stmt) => stmt.length > 0)
 
     for (const stmt of statements) {
-      try {
-        await this.client.query(stmt)
-      } catch (error) {
-        this.onError(error)
-      }
+      await this.runQuery({ text: stmt, rowMode: 'array' })
+    }
+  }
+
+  /**
+   * Prisma Lossless fork (H-19): checks a client out of the pool for one query, as `pool.query` does,
+   * so that the query's failure can be attributed to a lost connection. As with `pool.query`, a
+   * failed query's client is released with the error, which makes the pool discard it.
+   */
+  protected async runQuery(config: pg.QueryArrayConfig): Promise<pg.QueryArrayResult<any>> {
+    const conn = await this.client.connect().catch((error) => this.onError(error))
+    const connectionLoss = new ConnectionLossWatch(conn)
+    try {
+      const result = await conn.query(config)
+      conn.release()
+      return result
+    } catch (error) {
+      conn.release(error instanceof Error ? error : true)
+      this.onError(error, connectionLoss.lost)
+    } finally {
+      connectionLoss.stop()
     }
   }
 

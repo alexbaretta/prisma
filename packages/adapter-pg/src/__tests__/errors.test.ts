@@ -313,4 +313,40 @@ describe('convertDriverError', () => {
   it('should throw if not a db error', () => {
     expect(() => convertDriverError({ message: 'Unknown driver message' })).toThrow()
   })
+
+  // Prisma Lossless fork (H-19): pg fails the queries of a client whose connection is gone with uncoded errors.
+  describe('on a client that lost its connection', () => {
+    it.each([
+      'Connection terminated unexpectedly',
+      'Client has encountered a connection error and is not queryable',
+      'any message',
+    ])('maps an uncoded error to ConnectionClosed (%s)', (message) => {
+      expect(convertDriverError(new Error(message), true)).toEqual({ kind: 'ConnectionClosed' })
+    })
+
+    it('keeps the mapping of a SQLSTATE error', () => {
+      const error = { code: '57P01', message: 'terminating connection due to administrator command', severity: 'FATAL' }
+      expect(convertDriverError(error, true)).toEqual({
+        kind: 'postgres',
+        code: '57P01',
+        severity: 'FATAL',
+        message: error.message,
+        detail: undefined,
+        column: undefined,
+        hint: undefined,
+        originalCode: error.code,
+        originalMessage: error.message,
+      })
+    })
+
+    it('keeps the mapping of a socket error', () => {
+      const error = { code: 'ETIMEDOUT', message: 'read ETIMEDOUT', syscall: 'read', errno: -60 }
+      expect(convertDriverError(error, true)).toEqual({ kind: 'SocketTimeout' })
+    })
+
+    it('still rethrows an uncoded error when the connection is intact', () => {
+      const error = new Error('Connection terminated unexpectedly')
+      expect(() => convertDriverError(error, false)).toThrow(error)
+    })
+  })
 })

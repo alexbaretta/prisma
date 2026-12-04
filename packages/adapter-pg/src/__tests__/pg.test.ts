@@ -1,9 +1,125 @@
+import { EventEmitter } from 'node:events'
+
 import { getLogs } from '@prisma-lossless/debug'
-import type { SqlQuery } from '@prisma-lossless/driver-adapter-utils'
+import { DriverAdapterError, type SqlQuery } from '@prisma-lossless/driver-adapter-utils'
 import pg, { DatabaseError } from 'pg'
 import { describe, expect, it, vi } from 'vitest'
 
 import { PrismaPgAdapterFactory } from '../pg'
+
+/** A pg client double: an EventEmitter with mocked `query` and `release`. */
+class FakeClient extends EventEmitter {
+  query = vi.fn()
+  release = vi.fn()
+
+  /** The next query fails as pg fails it on a lost connection: `error` is emitted, then the query rejects. */
+  loseConnectionOnNextQuery(error: Error): void {
+    this.query.mockImplementationOnce(() => {
+      this.emit('error', error)
+      return Promise.reject(error)
+    })
+  }
+}
+
+async function adapterWithClient(client: FakeClient) {
+  const factory = new PrismaPgAdapterFactory('postgresql://test:test@localhost/test')
+  const adapter = await factory.connect()
+  adapter['client'].connect = vi.fn().mockResolvedValue(client)
+  return adapter
+}
+
+const selectOne: SqlQuery = { sql: 'SELECT 1', args: [], argTypes: [] }
+
+// Prisma Lossless fork (H-19): pg's uncoded connection-loss errors map to ConnectionClosed.
+describe('connection loss', () => {
+  it('maps a pool query that fails on a lost connection to ConnectionClosed and discards the client', async () => {
+    const client = new FakeClient()
+    const terminated = new Error('Connection terminated unexpectedly')
+    client.loseConnectionOnNextQuery(terminated)
+    const adapter = await adapterWithClient(client)
+
+    const failure = await adapter.queryRaw(selectOne).catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(DriverAdapterError)
+    expect((failure as DriverAdapterError).cause).toEqual({ kind: 'ConnectionClosed' })
+    expect(client.release).toHaveBeenCalledWith(terminated)
+    expect(client.listenerCount('error')).toBe(0)
+
+    await adapter.dispose()
+  })
+
+  it('rethrows an uncoded pool query error when the connection is intact, still discarding the client', async () => {
+    const client = new FakeClient()
+    const failure = new Error('not a connection problem')
+    client.query.mockRejectedValueOnce(failure)
+    const adapter = await adapterWithClient(client)
+
+    await expect(adapter.queryRaw(selectOne)).rejects.toBe(failure)
+    expect(client.release).toHaveBeenCalledWith(failure)
+    expect(client.listenerCount('error')).toBe(0)
+
+    await adapter.dispose()
+  })
+
+  it('returns the client to the pool after a successful query', async () => {
+    const client = new FakeClient()
+    client.query.mockResolvedValueOnce({ rows: [[1]], fields: [{ name: 'one', dataTypeID: 23 }], rowCount: 1 })
+    const adapter = await adapterWithClient(client)
+
+    await expect(adapter.queryRaw(selectOne)).resolves.toMatchObject({ columnNames: ['one'], rows: [[1]] })
+    expect(client.release).toHaveBeenCalledWith()
+    expect(client.listenerCount('error')).toBe(0)
+
+    await adapter.dispose()
+  })
+
+  it('maps executeScript statements that fail on a lost connection to ConnectionClosed', async () => {
+    const client = new FakeClient()
+    client.loseConnectionOnNextQuery(new Error('Connection terminated unexpectedly'))
+    const adapter = await adapterWithClient(client)
+
+    const failure = await adapter.executeScript('SELECT 1').catch((error: unknown) => error)
+    expect((failure as DriverAdapterError).cause).toEqual({ kind: 'ConnectionClosed' })
+
+    await adapter.dispose()
+  })
+
+  it('maps every later query of a transaction whose connection was lost to ConnectionClosed', async () => {
+    const client = new FakeClient()
+    client.query.mockResolvedValueOnce({ rows: [], fields: [], rowCount: 0 }) // BEGIN
+    client.loseConnectionOnNextQuery(new Error('Connection terminated unexpectedly'))
+    client.query.mockRejectedValueOnce(new Error('Client has encountered a connection error and is not queryable'))
+    const onConnectionError = vi.fn()
+    const factory = new PrismaPgAdapterFactory('postgresql://test:test@localhost/test', { onConnectionError })
+    const adapter = await factory.connect()
+    adapter['client'].connect = vi.fn().mockResolvedValue(client)
+
+    const transaction = await adapter.startTransaction()
+    for (let i = 0; i < 2; i++) {
+      const failure = await transaction.queryRaw(selectOne).catch((error: unknown) => error)
+      expect((failure as DriverAdapterError).cause).toEqual({ kind: 'ConnectionClosed' })
+    }
+    expect(onConnectionError).toHaveBeenCalledTimes(1)
+
+    await transaction.rollback()
+    expect(client.listenerCount('error')).toBe(0)
+
+    await adapter.dispose()
+  })
+
+  it('rethrows an uncoded transaction query error when the connection is intact', async () => {
+    const client = new FakeClient()
+    client.query.mockResolvedValueOnce({ rows: [], fields: [], rowCount: 0 }) // BEGIN
+    const failure = new Error('not a connection problem')
+    client.query.mockRejectedValueOnce(failure)
+    const adapter = await adapterWithClient(client)
+
+    const transaction = await adapter.startTransaction()
+    await expect(transaction.queryRaw(selectOne)).rejects.toBe(failure)
+
+    await transaction.rollback()
+    await adapter.dispose()
+  })
+})
 
 describe('PrismaPgAdapterFactory', () => {
   it('should subscribe to pool error events', async () => {
@@ -123,7 +239,7 @@ describe('PrismaPgAdapterFactory', () => {
       fields: [],
       rowCount: 0,
     })
-    adapter['client'].query = mockQuery
+    adapter['client'].connect = vi.fn().mockResolvedValue(Object.assign(new FakeClient(), { query: mockQuery }))
 
     const query: SqlQuery = { sql: 'SELECT 1', args: [], argTypes: [] }
     await adapter.queryRaw(query)
@@ -143,7 +259,7 @@ describe('PrismaPgAdapterFactory', () => {
       fields: [],
       rowCount: 0,
     })
-    adapter['client'].query = mockQuery
+    adapter['client'].connect = vi.fn().mockResolvedValue(Object.assign(new FakeClient(), { query: mockQuery }))
 
     const query: SqlQuery = { sql: 'SELECT 1', args: [], argTypes: [] }
     await adapter.queryRaw(query)

@@ -34,7 +34,12 @@ const TLS_ERRORS = new Set([
 
 const SOCKET_ERRORS = new Set(['ENOTFOUND', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT'])
 
-export function convertDriverError(error: unknown): DriverAdapterErrorObject {
+/**
+ * Converts a pg failure to a driver adapter error, or rethrows it when it cannot be classified.
+ * `connectionLost` (Prisma Lossless fork, H-19): the failure came from a client that had lost its
+ * connection; pg reports those failures with uncoded errors, which then map to `ConnectionClosed`.
+ */
+export function convertDriverError(error: unknown, connectionLost = false): DriverAdapterErrorObject {
   if (isSocketError(error)) {
     return mapSocketError(error)
   }
@@ -52,6 +57,10 @@ export function convertDriverError(error: unknown): DriverAdapterErrorObject {
       originalMessage: error.message,
       ...mapDriverError(error),
     }
+  }
+
+  if (connectionLost) {
+    return { kind: 'ConnectionClosed' }
   }
 
   throw error
