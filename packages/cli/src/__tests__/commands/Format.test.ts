@@ -112,7 +112,7 @@ describe('format', () => {
           Validation Error Count: 1
           [Context: validate]
 
-          Prisma CLI Version : 7.10.1-lossless.3"
+          Prisma CLI Version : 7.10.1-lossless.4"
         `)
       })
 
@@ -144,7 +144,7 @@ describe('format', () => {
           Validation Error Count: 1
           [Context: validate]
 
-          Prisma CLI Version : 7.10.1-lossless.3"
+          Prisma CLI Version : 7.10.1-lossless.4"
         `)
       })
 
@@ -176,7 +176,7 @@ describe('format', () => {
           Validation Error Count: 1
           [Context: validate]
 
-          Prisma CLI Version : 7.10.1-lossless.3"
+          Prisma CLI Version : 7.10.1-lossless.4"
         `)
       })
 
@@ -210,7 +210,7 @@ describe('format', () => {
           Validation Error Count: 1
           [Context: validate]
 
-          Prisma CLI Version : 7.10.1-lossless.3"
+          Prisma CLI Version : 7.10.1-lossless.4"
         `)
         await expect(
           Format.new('prisma-lossless').parse(['--schema=prisma/schema'], defaultTestConfig()),

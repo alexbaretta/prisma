@@ -1285,6 +1285,28 @@ engines-version (enginesVersion 845462a8253), pnpm-workspace
 minimumReleaseAgeExclude, lockfile; Version and getDmmf snapshots
 (additions only).
 
+Fork release 7.10.1-lossless.4 validation (2026-12-03): every fork
+package bumped from .3 to .4 (versions, specifiers, the publish
+scripts' release argument, MIGRATION_FROM_PRISMA.md, version snapshots
+and publish test fixtures; lockfile); the schema-engine pins stay at
+7.10.1-lossless.3. Repo-root pnpm build 44/44. Repo-root pnpm test on
+the published engines (no PRISMA_SCHEMA_ENGINE_BINARY): the 33
+recorded environment exceptions plus three outside this release: the
+two ungated internals `createDatabase > mysql` tests (no MySQL
+server: P1001) and adapter-better-sqlite3 `convertDriverError >
+UniqueConstraintViolation` (upstream 3fa65ac134 added `table` without
+updating the test; the release 6 gate's root run stopped there too).
+Functional on PostgreSQL: db-clock 21, group-by-truncate 3,
+json-elements-pg 5, json-filters-pg 4, json-order-by-pg 4, metrics-pg
+6, nested-pagination 701, nulls-not-distinct-pg 5, or-union-pg 7,
+relation-load-strategy 33, -default 18, -unsupported 15,
+unnest-strings-pg 6; db-clock on SQLite 3. Found and fixed: three
+inline error snapshots of relation-load-strategy-unsupported that list
+a query's arguments were not updated for P1 (`metrics` on aggregate
+and count) and P3 (`keysetAfter`, `orStrategy` on findMany). Publish
+dry run: 15 packages at 7.10.1-lossless.4 on latest. Publication by
+the user pending.
+
 H-12 effect on H-R: with H-12a discarded, the wasm release 6
 tarballs (1ba75fb3425) match the engines head again; they are rebuilt
 from the final head only if P1 to P3 land (the Version.test.ts PSL

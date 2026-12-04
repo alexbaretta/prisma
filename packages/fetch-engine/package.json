@@ -1,6 +1,6 @@
 {
   "name": "@prisma-lossless/fetch-engine",
-  "version": "7.10.1-lossless.3",
+  "version": "7.10.1-lossless.4",
   "description": "This package is intended for Prisma's internal use",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -24,7 +24,7 @@
     "typescript": "5.4.5"
   },
   "dependencies": {
-    "@prisma-lossless/debug": "7.10.1-lossless.3"
+    "@prisma-lossless/debug": "7.10.1-lossless.4"
   },
   "scripts": {
     "dev": "DEV=true tsx helpers/build.ts",

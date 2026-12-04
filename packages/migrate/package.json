@@ -1,6 +1,6 @@
 {
   "name": "@prisma-lossless/migrate",
-  "version": "7.10.1-lossless.3",
+  "version": "7.10.1-lossless.4",
   "description": "This package is intended for Prisma's internal use",
   "main": "dist/index.js",
   "types": "dist/migrate/src/index.d.ts",
@@ -17,7 +17,7 @@
     "version": "latest"
   },
   "devDependencies": {
-    "@prisma-lossless/adapter-libsql": "7.10.1-lossless.3",
+    "@prisma-lossless/adapter-libsql": "7.10.1-lossless.4",
     "@sindresorhus/slugify": "2.2.1",
     "@swc/core": "1.11.5",
     "@swc/jest": "0.2.37",
@@ -47,17 +47,17 @@
     "typescript": "5.4.5"
   },
   "peerDependencies": {
-    "@prisma-lossless/internals": "7.10.1-lossless.3"
+    "@prisma-lossless/internals": "7.10.1-lossless.4"
   },
   "dependencies": {
-    "@prisma-lossless/client-generator-registry": "7.10.1-lossless.3",
-    "@prisma-lossless/config": "7.10.1-lossless.3",
-    "@prisma-lossless/debug": "7.10.1-lossless.3",
-    "@prisma-lossless/driver-adapter-utils": "7.10.1-lossless.3",
-    "@prisma-lossless/engines-version": "7.10.1-lossless.3",
-    "@prisma-lossless/generator": "7.10.1-lossless.3",
-    "@prisma-lossless/get-platform": "7.10.1-lossless.3",
-    "@prisma-lossless/internals": "7.10.1-lossless.3",
+    "@prisma-lossless/client-generator-registry": "7.10.1-lossless.4",
+    "@prisma-lossless/config": "7.10.1-lossless.4",
+    "@prisma-lossless/debug": "7.10.1-lossless.4",
+    "@prisma-lossless/driver-adapter-utils": "7.10.1-lossless.4",
+    "@prisma-lossless/engines-version": "7.10.1-lossless.4",
+    "@prisma-lossless/generator": "7.10.1-lossless.4",
+    "@prisma-lossless/get-platform": "7.10.1-lossless.4",
+    "@prisma-lossless/internals": "7.10.1-lossless.4",
     "prompts": "2.4.2"
   },
   "scripts": {

@@ -1,6 +1,6 @@
 {
   "name": "@prisma-lossless/get-dmmf",
-  "version": "7.10.1-lossless.3",
+  "version": "7.10.1-lossless.4",
   "description": "Get DMMF for Prisma",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
@@ -34,8 +34,8 @@
     "dist"
   ],
   "dependencies": {
-    "@prisma-lossless/debug": "7.10.1-lossless.3",
-    "@prisma-lossless/dmmf": "7.10.1-lossless.3",
+    "@prisma-lossless/debug": "7.10.1-lossless.4",
+    "@prisma-lossless/dmmf": "7.10.1-lossless.4",
     "@prisma-lossless/prisma-schema-wasm": "7.10.1-lossless.6",
     "@streamparser/json": "0.0.22",
     "pluralize": "8.0.0"

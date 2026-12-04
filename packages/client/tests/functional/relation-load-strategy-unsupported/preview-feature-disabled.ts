@@ -31,7 +31,9 @@ testMatrix.setupTestSuite(({ provider }, _suiteMeta, _clientMeta, cliMeta) => {
                      ? cursor?: UserWhereUniqueInput,
                      ? take?: Int,
                      ? skip?: Int,
-                     ? distinct?: UserScalarFieldEnum | UserScalarFieldEnum[]
+                     ? distinct?: UserScalarFieldEnum | UserScalarFieldEnum[],
+                     ? keysetAfter?: Json[],
+                     ? orStrategy?: UserOrStrategyInput
                      })
 
           Unknown argument \`relationLoadStrategy\`. Available options are marked with ?."
@@ -329,7 +331,8 @@ testMatrix.setupTestSuite(({ provider }, _suiteMeta, _clientMeta, cliMeta) => {
                     ? orderBy?: UserOrderByWithRelationInput[] | UserOrderByWithRelationInput,
                     ? cursor?: UserWhereUniqueInput,
                     ? take?: Int,
-                    ? skip?: Int
+                    ? skip?: Int,
+                    ? metrics?: UserMetricInput[]
                     })
 
           Unknown argument \`relationLoadStrategy\`. Available options are marked with ?."
@@ -512,7 +515,8 @@ testMatrix.setupTestSuite(({ provider }, _suiteMeta, _clientMeta, cliMeta) => {
                     ? orderBy?: UserOrderByWithRelationInput[] | UserOrderByWithRelationInput,
                     ? cursor?: UserWhereUniqueInput,
                     ? take?: Int,
-                    ? skip?: Int
+                    ? skip?: Int,
+                    ? metrics?: UserMetricInput[]
                     })
 
           Unknown argument \`relationLoadStrategy\`. Available options are marked with ?."

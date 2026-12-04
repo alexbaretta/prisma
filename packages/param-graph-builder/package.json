@@ -1,6 +1,6 @@
 {
   "name": "@prisma-lossless/param-graph-builder",
-  "version": "7.10.1-lossless.3",
+  "version": "7.10.1-lossless.4",
   "description": "This package is intended for Prisma's internal use",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
@@ -24,8 +24,8 @@
   },
   "license": "Apache-2.0",
   "dependencies": {
-    "@prisma-lossless/dmmf": "7.10.1-lossless.3",
-    "@prisma-lossless/param-graph": "7.10.1-lossless.3"
+    "@prisma-lossless/dmmf": "7.10.1-lossless.4",
+    "@prisma-lossless/param-graph": "7.10.1-lossless.4"
   },
   "scripts": {
     "dev": "DEV=true tsx helpers/build.ts",

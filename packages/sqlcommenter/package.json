@@ -1,6 +1,6 @@
 {
   "name": "@prisma-lossless/sqlcommenter",
-  "version": "7.10.1-lossless.3",
+  "version": "7.10.1-lossless.4",
   "description": "SQL commenter types for Prisma",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
@@ -35,6 +35,6 @@
   ],
   "sideEffects": false,
   "devDependencies": {
-    "@prisma-lossless/json-protocol": "7.10.1-lossless.3"
+    "@prisma-lossless/json-protocol": "7.10.1-lossless.4"
   }
 }

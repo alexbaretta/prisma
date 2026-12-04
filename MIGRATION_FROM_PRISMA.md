@@ -10,11 +10,11 @@ Replace stock Prisma packages in your application:
 ```json
 {
   "dependencies": {
-    "@prisma-lossless/client": "7.10.1-lossless.3",
-    "@prisma-lossless/adapter-pg": "7.10.1-lossless.3"
+    "@prisma-lossless/client": "7.10.1-lossless.4",
+    "@prisma-lossless/adapter-pg": "7.10.1-lossless.4"
   },
   "devDependencies": {
-    "@prisma-lossless/cli": "7.10.1-lossless.3"
+    "@prisma-lossless/cli": "7.10.1-lossless.4"
   }
 }
 ```
@@ -42,13 +42,13 @@ onlyBuiltDependencies:
   - '@prisma-lossless/cli'
 ```
 
-Use `7.10.1-lossless.3` or newer from the public npm registry with
+Use `7.10.1-lossless.4` or newer from the public npm registry with
 normal package-manager commands:
 
 ```sh
-pnpm add @prisma-lossless/client@7.10.1-lossless.3 \
-  @prisma-lossless/adapter-pg@7.10.1-lossless.3
-pnpm add -D @prisma-lossless/cli@7.10.1-lossless.3
+pnpm add @prisma-lossless/client@7.10.1-lossless.4 \
+  @prisma-lossless/adapter-pg@7.10.1-lossless.4
+pnpm add -D @prisma-lossless/cli@7.10.1-lossless.4
 ```
 
 ## Import Changes
