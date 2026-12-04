@@ -1324,3 +1324,144 @@ tarballs (1ba75fb3425) match the engines head again; they are rebuilt
 from the final head only if P1 to P3 land (the Version.test.ts PSL
 line takes that commit). H-12 stays out of psl and schema-engine, so
 the schema-engine build at 845462a8253 stays valid.
+
+## 4. Follow-up Batch (user request, 2026-12-03)
+
+The user's request, verbatim: "1) Fix sequence drift. Commit. 2) Fix
+dbgenerated("now()") drift. Commit. 3) Rename "clock" files. Commit. 4) Run full tests. Run build. Upload to npm. 5) Update tag." Step 3
+is the file-rename authorization H-13 left open. Engine artifacts are
+built locally, never by GitHub CI (user rule, 2026-12-03).
+
+### [DONE] Tasklet H-14: dbgenerated nextval default without drift
+
+```
+A column declared @default(dbgenerated("nextval('<seq>'::regclass)")),
+the sequence shared by several tables and created in a hand-written
+migration, must diff as unchanged against the database (PostgreSQL),
+and the differ must never drop a sequence that a remaining
+dbgenerated nextval default still references.
+```
+
+Pre-implementation review (H-14), 2026-12-03:
+
+- Problem (PAAPI report, PostgreSQL 18.3): every `migrate diff`
+  proposes `SET DEFAULT`, `DROP DEFAULT` and `DROP SEQUENCE` for such
+  a column.
+- Root cause: the describer reads the stored default as
+  `Sequence(seq)` and marks the column auto-increment; the schema
+  calculator keeps `DbGenerated("nextval(...)")`, not auto-increment.
+  `defaults_match` has no arm for the pair (falls to
+  `(_, DbGenerated) => false`: SET DEFAULT), the Postgres
+  `column_autoincrement_changed` sees true -> false (DROP DEFAULT), and
+  the renderer's DROP DEFAULT drops the sequence because its
+  still-used check counts only `Sequence` defaults in the next schema,
+  where the other tables' defaults are `DbGenerated` too.
+- Contract: a `dbgenerated` expression equals a described default
+  when the describer's own default parser, applied to the expression
+  for the column's type, yields that same default (here
+  `Sequence(seq)`); a sequence is in use while any next-schema column
+  has a `Sequence(seq)` default or a `dbgenerated` default that parses
+  to it.
+- Layer: the schema-engine SQL differ (sql-schema-connector): a
+  `SqlSchemaDifferFlavour` hook, implemented for PostgreSQL (and so
+  CockroachDB) with the describer's parser exposed from
+  sql-schema-describer; `column_autoincrement_changed` and the
+  renderer's still-used check use the same helper.
+- Rejected: string comparison of the expression with a rendered
+  `nextval(...)` (casts, quoting and schema prefixes vary); turning
+  the schema's dbgenerated into `Sequence` in the schema calculator
+  (changes what CREATE TABLE renders, wrong layer); never dropping
+  sequences at all (leaks the sequences of removed autoincrement
+  columns).
+- Limitation kept: the describer drops a schema qualifier from
+  `nextval('schema.seq')`; matching follows it (same unqualified name),
+  as today's `Sequence` comparisons do.
+- Validation: migration tests on PostgreSQL that fail before the fix:
+  two tables on one hand-made sequence via dbgenerated nextval push
+  with no steps on the second push; removing one table's default keeps
+  the shared sequence and the other default; plus the existing
+  defaults, sequence and autoincrement migration tests.
+
+Post-implementation review (H-14), 2026-12-03:
+
+- sql-schema-describer: `postgres::describe_default_expression`, the
+  describer's own `get_default_value` after removing parentheses that
+  enclose the whole expression (as PostgreSQL stores it).
+- sql-schema-connector: `SqlSchemaDifferFlavour::
+db_generated_default_matches` (default false); the PostgreSQL
+  flavour matches a `dbgenerated` expression that describes as
+  `Sequence(s)` against a described `Sequence(s)` (H-15 extends it).
+  `defaults_match` asks it first; the PostgreSQL
+  `column_autoincrement_changed` keeps the column auto-incrementing in
+  that case; the renderer's DROP SEQUENCE check counts `dbgenerated`
+  defaults that describe as the sequence. CockroachDB keeps its own
+  early return.
+- Before the fix the drift was worse than reported: the proposed
+  DROP SEQUENCE fails on PostgreSQL (`cannot drop sequence shared_seq
+because other objects depend on it`).
+- Evidence: the two new migration tests failed before the fix (that
+  error) and pass after; describer unit tests (parentheses, nextval
+  forms with and without a schema prefix, a non-matching expression)
+  pass; full PostgreSQL `migration_tests` 1043 passed, 3 failed, all
+  three failing the same way without the change on this machine
+  (postgis not installed, the shadow-URL spelling test, the
+  multi-schema shadow-database test); describer PostgreSQL tests pass;
+  `make pedantic` clean.
+
+### [ ] Tasklet H-15: dbgenerated now() default without drift
+
+```
+A DateTime column declared @default(dbgenerated("now()")) (or an
+equivalent such as CURRENT_TIMESTAMP) must diff as unchanged against
+the database on PostgreSQL.
+```
+
+Pre-implementation review (H-15), 2026-12-03:
+
+- Problem (PAAPI report): every `migrate diff` re-emits
+  `ALTER COLUMN ... SET DEFAULT now()`.
+- Root cause: `parse_datetime_default` reads the stored `now()` /
+  `CURRENT_TIMESTAMP` as `Now`; the schema keeps `DbGenerated("now()")`;
+  `defaults_match` has no arm for `(Now, DbGenerated)`.
+- Contract and layer: the H-14 hook; the describer's parser yielding
+  `Now` for the expression on the column's type means equal.
+- Rejected: matching the strings "now()" / "current_timestamp"
+  (misses spacing, parentheses and casts the parser already handles);
+  rewriting dbgenerated("now()") into `Now` in the schema calculator
+  (changes H-9's database-filled semantics and the rendered DDL).
+- Validation: a PostgreSQL migration test that fails before the fix:
+  `dbgenerated("now()")`, `dbgenerated("(now())")` and
+  `dbgenerated("CURRENT_TIMESTAMP")` on DateTime columns push with no
+  steps the second time; a changed expression (`now() + interval`) is
+  still a change.
+
+### [ ] Tasklet H-16: Rename the clock files
+
+```
+Rename the files that still say clock now that the values are
+transaction time and statement time (H-13): db_clock.rs modules in
+quaint, query-structure, the query-graph extractors, the SQL query
+builder and the schema builder (db_clock_type.rs), the compiler test
+db_clock.rs, the db-clock-*.json fixtures and their snapshots, the
+client-runtime-utils db-clock.ts and its test, and the db-clock
+functional suite. Module and import paths follow; behaviour and wire
+names are unchanged.
+```
+
+### [ ] Tasklet H-R2: Release 7.10.1-lossless.5
+
+```
+schema-engine 7.10.1-lossless.4 for darwin-arm64,
+linux-x64-openssl-3.0.x and linux-arm64-openssl-3.0.x built locally
+from the H-14/H-15 engines commit; wasm stays 7.10.1-lossless.6 (H-14,
+H-15 and H-16 do not change the wasm's behaviour). Pin, bump the fork
+to 7.10.1-lossless.5, full repo-root tests and build, publish dry run;
+the user approves the npm publish commands; consumer smoke test.
+```
+
+### [ ] Tasklet H-T2: Tags
+
+```
+"Update tag": latest on 7.10.1-lossless.5 for every fork package and
+the retired lossless dist tag removed (H-T).
+```
