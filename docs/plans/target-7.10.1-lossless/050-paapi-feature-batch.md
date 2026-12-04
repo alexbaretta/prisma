@@ -1262,7 +1262,7 @@ Each request gets its own pre-implementation review here before its
 code, in this order (smallest blast radius first): H-11, H-10, H-9,
 H-2, H-6, H-8, H-3, H-5, H-4, H-7, H-1, H-12 (a to d).
 
-### [ ] Tasklet H-R: Releases
+### [DONE] Tasklet H-R: Releases
 
 ```
 Engine wasm release (query compiler and schema wasm) and, if H-1 or
@@ -1306,6 +1306,18 @@ a query's arguments were not updated for P1 (`metrics` on aggregate
 and count) and P3 (`keysetAfter`, `orStrategy` on findMany). Publish
 dry run: 15 packages at 7.10.1-lossless.4 on latest. Publication by
 the user pending.
+
+Published (2026-12-03): the user published all 15 fork packages at
+7.10.1-lossless.4 on latest (npm lists each). Consumer smoke test
+from the public registry in an empty project: `prisma-lossless
+--version` reports cli and client 7.10.1-lossless.4, prisma-schema-wasm
+7.10.1-lossless.6 (4340318450b) and schema-engine 845462a8253;
+`db push` and `generate` succeed; at runtime `@default(now())` equals
+`$transactionTime()`, `transactionTime().plusSeconds(900)` is exact,
+a `statementTime()` stamp is 0.2 s after the transaction start, a
+validity predicate on both columns matches, two raw `statementTime()`
+reads in one statement are equal, and `Prisma.dbClock` is gone. The
+retired `lossless` dist tag remains (H-T, the user's run).
 
 H-12 effect on H-R: with H-12a discarded, the wasm release 6
 tarballs (1ba75fb3425) match the engines head again; they are rebuilt
