@@ -1,7 +1,7 @@
 import { Decimal } from 'decimal.js'
 import { describe, expect, test } from 'vitest'
 
-import { DatabaseTime, isDatabaseTime, statementTime, transactionTime } from './db-clock'
+import { DatabaseTime, isDatabaseTime, statementTime, transactionTime } from './database-time'
 
 describe.each([
   ['transactionTime', transactionTime, 'transaction'],

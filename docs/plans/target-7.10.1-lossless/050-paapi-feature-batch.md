@@ -1447,7 +1447,7 @@ describer unit tests for the clock forms pass; full PostgreSQL
 `migration_tests` 1045 passed, the same 3 environment failures;
 `make pedantic` clean.
 
-### [ ] Tasklet H-16: Rename the clock files
+### [DONE] Tasklet H-16: Rename the clock files
 
 ```
 Rename the files that still say clock now that the values are
@@ -1459,6 +1459,20 @@ client-runtime-utils db-clock.ts and its test, and the db-clock
 functional suite. Module and import paths follow; behaviour and wire
 names are unchanged.
 ```
+
+Post-implementation review (H-16), 2026-12-03: files renamed with git
+mv from db_clock / db-clock to database_time / database-time (quaint,
+query-structure, the extractor, the SQL query builder, the schema's
+database_time_type.rs, the compiler test, the eight fixtures and
+their snapshots with their input_file headers, client-runtime-utils
+database-time.ts and its test, the database-time functional suite);
+only module declarations, import paths and one doc comment change.
+In-code identifiers kept from H-13 (the engine-internal `DbClock`
+type, `constants::db_clock`, the `__prisma_clock` CTE) are not files
+and are unchanged. Evidence: compiler `database_time` 16 and `queries`
+snapshots pass with no new snapshot files; quaint doc tests;
+`make pedantic` clean; runtime utils 19; database-time functional 21
+on PostgreSQL and 3 on SQLite, types for both.
 
 ### [ ] Tasklet H-R2: Release 7.10.1-lossless.5
 
