@@ -77,7 +77,7 @@ Pre-implementation review (H-0), 2026-12-02:
   The root `pg` dev dependency is the version the workspace already
   locks for adapter-pg.
 
-### [ ] Tasklet H-T: Remove the lossless dist tag
+### [DONE] Tasklet H-T: Remove the lossless dist tag
 
 ```
 npm dist-tag rm <package> lossless for the 20 fork packages that carry
@@ -1757,7 +1757,7 @@ prisma-client-js and prisma-client-ts, and its generated tests
 compile with zero errors with exactOptionalPropertyTypes off and on,
 including the two new @ts-expect-error guards.
 
-### [ ] Tasklet H-R2: Release 7.10.1-lossless.5
+### [DONE] Tasklet H-R2: Release 7.10.1-lossless.5
 
 ```
 schema-engine 7.10.1-lossless.4 for darwin-arm64,
@@ -1776,12 +1776,26 @@ enginesVersion to c9604f95aff, and carries the fork at
 final gate on the committed tree: build 44/44; 36 failures, exactly
 the recorded baseline (none new, none gone); functional suites pass
 with js_pg (110) and js_better_sqlite3 (62); publish dry run passes.
-Pending: the user runs `pnpm publish-lossless-public`; then npm
-verification and the consumer smoke test.
+The user published with `pnpm publish-lossless-public` (2026-12-04).
+Verification (verify-r8.sh): all 15 release packages are on npm at
+7.10.1-lossless.5 with `latest` on it. A consumer project installed
+from the registry: `validate` passes with a clean hook, fails with
+the hook's diagnostic, and refuses `earlyAccess` by name; `generate`
+and `db push` pass; `migrate diff --exit-code` reports no drift for a
+dbgenerated("now()") column; the client's transaction time,
+forwarded FindManyArgs, a keyset call, and P1017 after the
+transaction's backend is terminated all behave as specified.
 
-### [ ] Tasklet H-T2: Tags
+### [DONE] Tasklet H-T2: Tags
 
 ```
 "Update tag": latest on 7.10.1-lossless.5 for every fork package and
 the retired lossless dist tag removed (H-T).
 ```
+
+Done (H-T, H-T2), 2026-12-04: the user approved
+remove-lossless-tags.sh; the `lossless` dist tag is removed from all
+20 fork packages (the two wasm packages on a second run, after their
+first browser sign-ins expired). `latest` is the only dist tag: on
+7.10.1-lossless.5 for the release packages, .6 for the wasm engines
+and .4 for the schema engines.
