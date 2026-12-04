@@ -3,9 +3,11 @@
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 
-import { defaultTestConfig, defineConfig, type PrismaCompilerHook } from '@prisma-lossless/config'
+import { defaultTestConfig } from '@prisma-lossless/config'
 import { jestConsoleContext, jestContext } from '@prisma-lossless/get-platform'
 
+// The hook API as a project imports it, through the CLI's `config` entry point (H-18).
+import { defineConfig, type PrismaCompilerHook } from '../../config'
 import { Validate } from '../../Validate'
 
 const ctx = jestContext.new().add(jestConsoleContext()).assemble()

@@ -1625,6 +1625,12 @@ call sites removed and pass with them; runner and getGenerators tests
 pass. Repo-root `pnpm build` 44/44; config 150/150, cli 285/285;
 internals and migrate fail only their recorded environment tests
 (MySQL/SQL Server createDatabase; migrate's 33 all in the baseline).
+Follow-up (H-18c), 2026-12-03: the CLI's `config` entry point
+(`@prisma-lossless/cli/config`, where projects import defineConfig)
+also re-exports PrismaCompilerHook, PrismaCompilerHookDiagnostic and
+PrismaCompilerHookInput, so a project can type its hooks without a
+direct dependency on @prisma-lossless/config; the cli Validate test
+imports them through it. cli build and tests pass.
 
 ### [DONE] Tasklet H-19: pg connection loss as ConnectionClosed
 
