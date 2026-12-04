@@ -1408,7 +1408,7 @@ because other objects depend on it`).
   multi-schema shadow-database test); describer PostgreSQL tests pass;
   `make pedantic` clean.
 
-### [ ] Tasklet H-15: dbgenerated now() default without drift
+### [DONE] Tasklet H-15: dbgenerated now() default without drift
 
 ```
 A DateTime column declared @default(dbgenerated("now()")) (or an
@@ -1434,6 +1434,18 @@ Pre-implementation review (H-15), 2026-12-03:
   `dbgenerated("CURRENT_TIMESTAMP")` on DateTime columns push with no
   steps the second time; a changed expression (`now() + interval`) is
   still a change.
+
+Post-implementation review (H-15), 2026-12-03: the PostgreSQL
+`db_generated_default_matches` also matches an expression that
+describes as `Now` against a described `Now`, and
+`db_generated_equivalent` admits `Now`; nothing else changes (one
+hook, the describer's parser, no string matching). Evidence: the new
+migration test (`now()`, `(now())`, `CURRENT_TIMESTAMP`, and `now()`
+on timestamptz) failed before and passes after; the control test (a
+shifted expression is still a change) passes before and after;
+describer unit tests for the clock forms pass; full PostgreSQL
+`migration_tests` 1045 passed, the same 3 environment failures;
+`make pedantic` clean.
 
 ### [ ] Tasklet H-16: Rename the clock files
 
