@@ -248,7 +248,7 @@ functional suite `next-sequence-value-pg` on PostgreSQL and SQLite; it
 runs on the dev wasm with I-2b, I-3b and I-Lc, and that evidence is
 recorded at I-R.
 
-### [ ] Tasklet I-La: Add the locking clause to quaint
+### [DONE] Tasklet I-La: Add the locking clause to quaint
 
 ```
 Select gains an optional locking clause: a mode (Update, NoKeyUpdate,
@@ -270,6 +270,15 @@ Pre-implementation review (I-La), 2026-12-20:
   them onto GWEN's async engine); a lock without `OF` (it would lock
   joined tables).
 - Validation: the visitor tests listed.
+
+Post-implementation review (I-La), 2026-12-20: `Select::lock_rows(mode,
+of)` stores the locked table's alias (or name), and the generic
+`visit_select` writes it after `LIMIT`/`OFFSET` through
+`visit_row_lock`. PostgreSQL renders the clause; every other visitor
+refuses it with an input error. Validation: 4 visitor tests (each
+mode with `LIMIT` and `OFFSET`, an unaliased table before a comment, a
+join locking only the named table, the SQLite refusal), the doctest,
+and quaint's 63 PostgreSQL visitor tests passed.
 
 ### [ ] Tasklet I-Lb: Compile the row lock
 
