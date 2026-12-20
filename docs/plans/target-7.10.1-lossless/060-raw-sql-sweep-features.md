@@ -31,7 +31,7 @@ PostgreSQL only. Other providers refuse the new inputs clearly.
 Order: I-2a, I-2b, I-3a, I-3b, I-5, I-La, I-Lb, I-Lc, I-R. Each
 tasklet gets one commit in each repository it touches, with its tests.
 
-### [ ] Tasklet I-2a: Compile month offsets
+### [DONE] Tasklet I-2a: Compile month offsets
 
 ```
 DatabaseTime gains offsetMonths, an optional integer next to
@@ -69,6 +69,17 @@ Pre-implementation review (I-2a), 2026-12-20:
   documented instead).
 - Validation: compiler snapshot tests for each shape listed, and the
   functional suite of I-2b on `js_pg`.
+
+Post-implementation review (I-2a), 2026-12-20: the offsets render as
+specified, months bound as an `integer` (a value outside 32 bits is an
+input error). The document parser truncates a fractional value for
+every `Int` input, as upstream does for `take`, so the client's
+safe-integer check (I-2b) is the refusal of fractions. quaint's
+`FunctionType::arguments` now returns no arguments for the clock (its
+offsets are not arbitrary arguments; the only callers look for a
+single parameterized row). Validation: `database_time` 22 passed,
+quaint's PostgreSQL visitor tests and doctests passed, the `queries`
+snapshots passed.
 
 ### [ ] Tasklet I-2b: Add plusMonths and minusMonths to the client
 
