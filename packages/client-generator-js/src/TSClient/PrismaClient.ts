@@ -308,7 +308,18 @@ function queryRawDefinition(context: GenerateContext) {
    * \`clock_timestamp()\` read when the statement executes, the time of \`Prisma.statementTime()\`),
    * as a Date. PostgreSQL only.
    */
-  $statementTime(): Prisma.PrismaPromise<Date>;`
+  $statementTime(): Prisma.PrismaPromise<Date>;
+
+  /**
+   * Prisma Lossless fork: the next value of the sequence behind a serial or identity column, as a
+   * bigint. PostgreSQL finds the sequence from the table (schema-qualified if needed, with its
+   * quoting rules) and the column, both bound as parameters. PostgreSQL only.
+   * @example
+   * \`\`\`
+   * const id = await tx.$nextSequenceValue({ table: '"Credential"', column: 'id' })
+   * \`\`\`
+   */
+  $nextSequenceValue(args: { table: string; column: string }): Prisma.PrismaPromise<bigint>;`
 }
 
 function executeRawDefinition(context: GenerateContext) {

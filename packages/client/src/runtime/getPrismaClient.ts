@@ -783,6 +783,43 @@ Or read our docs at https://www.prisma.io/docs/concepts/components/prisma-client
       return this._readDbTime('$statementTime', 'clock_timestamp()')
     }
 
+    /**
+     * Prisma Lossless fork (raw SQL sweep, I-5): the next value of the sequence behind a serial (or
+     * identity) column, as a `bigint`. The sequence is found by PostgreSQL from the table (which may
+     * be schema-qualified, with PostgreSQL's quoting rules) and the column, both bound as
+     * parameters, because its name is derived and may be truncated. An unknown table or column, or a
+     * column without a sequence, is an error naming both. PostgreSQL only.
+     */
+    $nextSequenceValue({ table, column }: { table: string; column: string }) {
+      return this._createPrismaPromise(async (transaction) => {
+        if (this._activeProvider !== 'postgresql') {
+          throw new PrismaClientValidationError(
+            `\`$nextSequenceValue()\` is supported only on PostgreSQL, not on ${this._activeProvider}.`,
+            { clientVersion: this._clientVersion },
+          )
+        }
+        if (typeof table !== 'string' || typeof column !== 'string') {
+          throw new PrismaClientValidationError('`$nextSequenceValue()` takes a `table` and a `column` string.', {
+            clientVersion: this._clientVersion,
+          })
+        }
+        // No row: the table or the column does not exist; a null value: the column has no sequence.
+        const rows = (await this.$queryRawInternal(transaction, '$nextSequenceValue', [
+          `SELECT nextval(pg_get_serial_sequence($1::text, $2::text)) AS "value" WHERE EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass($1::text) AND attname::text = $2::text AND attnum > 0 AND NOT attisdropped)`,
+          table,
+          column,
+        ])) as { value: bigint | null }[]
+        const value = rows[0]?.value
+        if (value === undefined || value === null) {
+          throw new PrismaClientValidationError(
+            `\`$nextSequenceValue()\`: the column \`${column}\` of the table \`${table}\` does not exist or has no sequence.`,
+            { clientVersion: this._clientVersion },
+          )
+        }
+        return value
+      })
+    }
+
     _readDbTime(clientMethod: '$transactionTime' | '$statementTime', expression: 'now()' | 'clock_timestamp()') {
       return this._createPrismaPromise(async (transaction) => {
         if (this._activeProvider !== 'postgresql') {

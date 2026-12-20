@@ -322,6 +322,8 @@ export type DynamicClientExtensionThisBuiltin<
   $transactionTime(): PrismaPromise<Date>
   /** Prisma Lossless fork (H-10, H-13): the statement's time (`clock_timestamp()`). PostgreSQL only. */
   $statementTime(): PrismaPromise<Date>
+  /** Prisma Lossless fork (raw SQL sweep, I-5): a serial column's next sequence value. PostgreSQL only. */
+  $nextSequenceValue(args: { table: string; column: string }): PrismaPromise<bigint>
 }
 
 /** $extends, defineExtension */

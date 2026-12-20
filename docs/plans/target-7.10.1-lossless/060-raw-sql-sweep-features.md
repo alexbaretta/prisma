@@ -204,7 +204,7 @@ both ways across nulls, a deleted cursor row, byte order with upper
 case and non-ASCII text, and the types. It runs on the dev wasm with
 I-2b, I-5 and I-Lc; that evidence is recorded at I-R.
 
-### [ ] Tasklet I-5: Add a sequence's next value to the client
+### [DONE] Tasklet I-5: Add a sequence's next value to the client
 
 ```
 $nextSequenceValue({ table, column }) on PostgreSQL clients and
@@ -233,6 +233,20 @@ Pre-implementation review (I-5), 2026-12-20:
 - Rejected: taking the sequence name (the derived name is the problem);
   an engine operation (more surface for one statement).
 - Validation: the functional suite listed.
+
+Post-implementation review (I-5), 2026-12-20: the statement is
+`SELECT nextval(pg_get_serial_sequence($1::text, $2::text)) AS "value"
+WHERE EXISTS (<the column in pg_attribute of to_regclass($1)>)`, with
+explicit casts so both uses of a parameter infer one type. An unknown
+table or column returns no row, and a column without a sequence
+returns a null value; both are the same error naming both. So an
+injection attempt is an unknown name, and nothing is interpolated. The
+table follows PostgreSQL's regclass quoting (`'"Credential"'`). Typed
+on both generators' clients and on the extension client type, refused
+at run time on other providers, as `$transactionTime` is. Tests: a new
+functional suite `next-sequence-value-pg` on PostgreSQL and SQLite; it
+runs on the dev wasm with I-2b, I-3b and I-Lc, and that evidence is
+recorded at I-R.
 
 ### [ ] Tasklet I-La: Add the locking clause to quaint
 
