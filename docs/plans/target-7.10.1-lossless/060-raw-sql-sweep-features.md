@@ -280,7 +280,7 @@ mode with `LIMIT` and `OFFSET`, an unaliased table before a comment, a
 join locking only the named table, the SQLite refusal), the doctest,
 and quaint's 63 PostgreSQL visitor tests passed.
 
-### [ ] Tasklet I-Lb: Compile the row lock
+### [DONE] Tasklet I-Lb: Compile the row lock
 
 ```
 PostgreSQL only; other providers' schemas lack the argument, so a call
@@ -324,6 +324,19 @@ Pre-implementation review (I-Lb), 2026-12-20:
   (lock order would depend on the plan); a bound mode parameter (the
   SQL text differs per mode).
 - Validation: the compiler tests listed, and I-Lc's functional suite.
+
+Post-implementation review (I-Lb), 2026-12-20: `QueryArguments` and
+`RecordQuery` carry `row_lock`; the five root find fields take the
+`rowLock` argument only on PostgreSQL. The extractor refuses a negative
+`take`, `distinct` and `orStrategy`, `findMany` (not `findFirst`)
+refuses a missing `orderBy`, and each message names `rowLock` and the
+other argument. Both builders lock only the root: the join strategy by
+its alias, the query strategy by the unaliased root table's name.
+Relation filters (joins and subqueries) and includes stay unlocked.
+Validation: tests/row_lock.rs (8 tests), the query-compiler, query-core
+and core-tests suites, and prisma-fmt with the DMMF expectation
+updated (the `rowLock` argument on the five fields; no new type outside
+`RowLockMode`) passed.
 
 ### [ ] Tasklet I-Lc: Add the row lock to the client
 
