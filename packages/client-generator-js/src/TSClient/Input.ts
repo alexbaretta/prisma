@@ -205,7 +205,8 @@ export function buildKeysetArgField(
   let type: ts.TypeBuilder
   if (field.name === 'keysetAfter') {
     const value = `${resultNamespace}.KeysetValue`
-    type = ts.namedType(`readonly [${value}, ...${value}[]]`)
+    // Raw SQL sweep (I-3): a JSON text key's position may be null.
+    type = ts.namedType(`readonly [${value} | null, ...(${value} | null)[]]`)
   } else if (field.name === 'orderBy') {
     const element = ts.stringify(
       buildAllFieldTypes(

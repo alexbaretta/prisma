@@ -67,6 +67,112 @@ testMatrix.setupTestSuite(
       // Backwards from a cursor.
       expect(ids(await prisma.item.findMany({ orderBy, cursor: { id: 3 }, take: -3 }))).toEqual([5, 1, 3])
     })
+
+    // Raw SQL sweep (I-3): text order in bytes, a keyed array element, and keysetAfter across nulls.
+    describe('JSON text order', () => {
+      const docs = [
+        // A stored field.
+        { id: 1, meta: { name: 'b', custom: [{ key: 'tier', value: 'gold' }], tx: [{ id: 't1', status: 'paid' }] } },
+        // Upper case sorts before lower case in bytes, and 'é' after 'z'.
+        { id: 2, meta: { name: 'B', custom: [{ key: 'tier', value: 'bronze' }], tx: [{ id: 't1', status: 'due' }] } },
+        { id: 3, meta: { name: 'é', custom: [{ key: 'other', value: 'x' }], tx: [{ id: 't2', status: 'paid' }] } },
+        {
+          id: 4,
+          meta: {
+            name: 'z',
+            custom: [],
+            tx: [
+              { id: 't1', status: 'void' },
+              { id: 't1', status: 'later' },
+            ],
+          },
+        },
+        // No name, no custom, no tx: every key is NULL.
+        { id: 5, meta: {} },
+      ]
+      const byName = (sort: 'asc' | 'desc') =>
+        [{ meta: { path: ['name'], sort, as: 'text', collation: 'bytes' } }, { id: sort }] as const
+
+      beforeAll(async () => {
+        await prisma.doc.createMany({ data: docs })
+      })
+
+      test('orders a stored string field in byte order, nulls last ascending and first descending', async () => {
+        expect(ids(await prisma.doc.findMany({ orderBy: [...byName('asc')] }))).toEqual([2, 1, 4, 3, 5])
+        expect(ids(await prisma.doc.findMany({ orderBy: [...byName('desc')] }))).toEqual([5, 3, 4, 1, 2])
+      })
+
+      test('orders by a customData key and a payment transaction field through elementWhere', async () => {
+        const tier = await prisma.doc.findMany({
+          orderBy: [
+            {
+              meta: {
+                path: ['custom'],
+                elementWhere: { key: 'key', equals: 'tier', path: ['value'] },
+                sort: 'asc',
+                as: 'text',
+                collation: 'bytes',
+              },
+            },
+            { id: 'asc' },
+          ],
+        })
+        expect(ids(tier)).toEqual([2, 1, 3, 4, 5])
+
+        // The first matching element wins (id 4 has two t1 elements).
+        const status = await prisma.doc.findMany({
+          orderBy: [
+            {
+              meta: {
+                path: ['tx'],
+                elementWhere: { key: 'id', equals: 't1', path: ['status'] },
+                sort: 'desc',
+                as: 'text',
+                collation: 'bytes',
+              },
+            },
+            { id: 'desc' },
+          ],
+        })
+        expect(ids(status)).toEqual([5, 3, 4, 1, 2])
+      })
+
+      test('pages forward and backward with keysetAfter across nulls', async () => {
+        const forward: number[] = []
+        let after: [string | null, number] | undefined
+        for (;;) {
+          const page = await prisma.doc.findMany({
+            orderBy: [...byName('asc')],
+            take: 2,
+            ...(after === undefined ? {} : { keysetAfter: after }),
+          })
+          if (page.length === 0) break
+          forward.push(...ids(page))
+          const last = page[page.length - 1]
+          after = [((last.meta as { name?: string }).name ?? null) as string | null, last.id]
+        }
+        expect(forward).toEqual([2, 1, 4, 3, 5])
+
+        const backward = await prisma.doc.findMany({ orderBy: [...byName('desc')], keysetAfter: [null, 5], take: 10 })
+        expect(ids(backward)).toEqual([3, 4, 1, 2])
+      })
+
+      test('a page survives the deletion of its cursor row', async () => {
+        await prisma.$transaction(async (tx) => {
+          await tx.doc.delete({ where: { id: 1 } })
+          const page = await tx.doc.findMany({ orderBy: [...byName('asc')], keysetAfter: ['b', 1], take: 10 })
+          expect(ids(page)).toEqual([4, 3, 5])
+          await tx.doc.create({ data: docs[0] })
+        })
+      })
+
+      test('types: a text key takes a string or null', () => {
+        // @ts-expect-error a text key's position is a string or null, not a number
+        void prisma.doc.findMany({ orderBy: [...byName('asc')], keysetAfter: [7, 1] })
+        // @ts-expect-error collation must be bytes
+        void prisma.doc.findMany({ orderBy: { meta: { path: ['name'], sort: 'asc', as: 'text', collation: 'C' } } })
+      })
+    })
   },
   {
     optOut: {

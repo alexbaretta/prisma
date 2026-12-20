@@ -170,7 +170,7 @@ the row comparison. Validation: `json_order_by` 13, `or_union` 6 and
 `queries` passed; quaint doctests passed; `prisma-fmt` passed with no
 DMMF change (its schemas have no PostgreSQL Json field).
 
-### [ ] Tasklet I-3b: Type JSON text order and its keyset
+### [DONE] Tasklet I-3b: Type JSON text order and its keyset
 
 ```
 The generated input types carry the JSON text orderBy entry, and
@@ -192,6 +192,17 @@ Pre-implementation review (I-3b), 2026-12-20:
 - Layer: the two generators and `KeysetValues`.
 - Rejected: an untyped `Prisma.JsonValue` key (loses the tuple check).
 - Validation: the functional suite and its type tests.
+
+Post-implementation review (I-3b), 2026-12-20: the order input
+(`JsonPathOrderInput` with `elementWhere`, `as` and `collation`) is
+generated from the DMMF with no generator change. `keysetAfter`'s
+elements take `null`, and `KeysetValues` derives `string | null` for
+an entry with `as`, so `KeysetAfterCheck` refuses a number for a text
+key. Args.ts needs no change. The existing `json-order-by-pg` suite
+(H-5) gains a `Doc` model and the cases: the three NAPI shapes, pages
+both ways across nulls, a deleted cursor row, byte order with upper
+case and non-ASCII text, and the types. It runs on the dev wasm with
+I-2b, I-5 and I-Lc; that evidence is recorded at I-R.
 
 ### [ ] Tasklet I-5: Add a sequence's next value to the client
 

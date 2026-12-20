@@ -127,7 +127,12 @@ type ElementOf<F> = F[Extract<number, keyof F>]
  */
 type KeysetKeyValue<S, E> = '_coalesce' extends keyof E
   ? CoalesceKeyValue<S, E[Extract<'_coalesce', keyof E>]>
-  : { [K in keyof E]: FieldValue<S, K> }[keyof E]
+  : { [K in keyof E]: 'as' extends keyof E[K] ? JsonTextKeyValue : FieldValue<S, K> }[keyof E]
+/**
+ * Prisma Lossless fork (raw SQL sweep, I-3): the position of a JSON text key (`{ path, as: 'text' }`):
+ * its text, or null where the path is missing.
+ */
+type JsonTextKeyValue = string | null
 type CoalesceKeyValue<S, C> = 'fields' extends keyof C ? FieldValue<S, ElementOf<C[Extract<'fields', keyof C>]>> : never
 
 /** Prisma Lossless fork (H-12 P3): the `keysetAfter` tuple of an orderBy (one entry or a tuple). */
