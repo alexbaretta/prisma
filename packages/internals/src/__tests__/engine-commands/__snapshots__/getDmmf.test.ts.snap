@@ -268,6 +268,14 @@ exports[`getDMMF > success > @@id model 1`] = `
           ],
         },
         {
+          "name": "RowLockMode",
+          "values": [
+            "update",
+            "noKeyUpdate",
+            "share",
+          ],
+        },
+        {
           "name": "User2ScalarFieldEnum",
           "values": [
             "id",
@@ -6655,6 +6663,20 @@ exports[`getDMMF > success > @@id model 1`] = `
                   "isRequired": false,
                   "name": "distinct",
                 },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
+                },
               ],
               "isNullable": true,
               "name": "findFirstUser1",
@@ -6760,6 +6782,20 @@ exports[`getDMMF > success > @@id model 1`] = `
                   "isParameterizable": false,
                   "isRequired": false,
                   "name": "distinct",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
                 },
               ],
               "isNullable": true,
@@ -6893,6 +6929,20 @@ exports[`getDMMF > success > @@id model 1`] = `
                   "isParameterizable": false,
                   "isRequired": false,
                   "name": "orStrategy",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
                 },
               ],
               "isNullable": false,
@@ -7126,6 +7176,20 @@ exports[`getDMMF > success > @@id model 1`] = `
                   "isRequired": true,
                   "name": "where",
                 },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
+                },
               ],
               "isNullable": true,
               "name": "findUniqueUser1",
@@ -7151,6 +7215,20 @@ exports[`getDMMF > success > @@id model 1`] = `
                   "isParameterizable": false,
                   "isRequired": true,
                   "name": "where",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
                 },
               ],
               "isNullable": true,
@@ -7258,6 +7336,20 @@ exports[`getDMMF > success > @@id model 1`] = `
                   "isRequired": false,
                   "name": "distinct",
                 },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
+                },
               ],
               "isNullable": true,
               "name": "findFirstUser2",
@@ -7363,6 +7455,20 @@ exports[`getDMMF > success > @@id model 1`] = `
                   "isParameterizable": false,
                   "isRequired": false,
                   "name": "distinct",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
                 },
               ],
               "isNullable": true,
@@ -7496,6 +7602,20 @@ exports[`getDMMF > success > @@id model 1`] = `
                   "isParameterizable": false,
                   "isRequired": false,
                   "name": "orStrategy",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
                 },
               ],
               "isNullable": false,
@@ -7729,6 +7849,20 @@ exports[`getDMMF > success > @@id model 1`] = `
                   "isRequired": true,
                   "name": "where",
                 },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
+                },
               ],
               "isNullable": true,
               "name": "findUniqueUser2",
@@ -7754,6 +7888,20 @@ exports[`getDMMF > success > @@id model 1`] = `
                   "isParameterizable": false,
                   "isRequired": true,
                   "name": "where",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
                 },
               ],
               "isNullable": true,
@@ -9566,6 +9714,14 @@ exports[`getDMMF > success > @@map model 2`] = `
           "values": [
             "id",
             "email",
+          ],
+        },
+        {
+          "name": "RowLockMode",
+          "values": [
+            "update",
+            "noKeyUpdate",
+            "share",
           ],
         },
         {
@@ -13174,6 +13330,20 @@ exports[`getDMMF > success > @@map model 2`] = `
                   "isRequired": false,
                   "name": "distinct",
                 },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
+                },
               ],
               "isNullable": true,
               "name": "findFirstUser",
@@ -13279,6 +13449,20 @@ exports[`getDMMF > success > @@map model 2`] = `
                   "isParameterizable": false,
                   "isRequired": false,
                   "name": "distinct",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
                 },
               ],
               "isNullable": true,
@@ -13412,6 +13596,20 @@ exports[`getDMMF > success > @@map model 2`] = `
                   "isParameterizable": false,
                   "isRequired": false,
                   "name": "orStrategy",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
                 },
               ],
               "isNullable": false,
@@ -13645,6 +13843,20 @@ exports[`getDMMF > success > @@map model 2`] = `
                   "isRequired": true,
                   "name": "where",
                 },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
+                },
               ],
               "isNullable": true,
               "name": "findUniqueUser",
@@ -13670,6 +13882,20 @@ exports[`getDMMF > success > @@map model 2`] = `
                   "isParameterizable": false,
                   "isRequired": true,
                   "name": "where",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
                 },
               ],
               "isNullable": true,
@@ -14982,6 +15208,14 @@ exports[`getDMMF > success > @@unique model 1`] = `
             "authorId",
             "title",
             "published",
+          ],
+        },
+        {
+          "name": "RowLockMode",
+          "values": [
+            "update",
+            "noKeyUpdate",
+            "share",
           ],
         },
         {
@@ -26690,6 +26924,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isRequired": false,
                   "name": "distinct",
                 },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
+                },
               ],
               "isNullable": true,
               "name": "findFirstPost",
@@ -26795,6 +27043,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isParameterizable": false,
                   "isRequired": false,
                   "name": "distinct",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
                 },
               ],
               "isNullable": true,
@@ -26928,6 +27190,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isParameterizable": false,
                   "isRequired": false,
                   "name": "orStrategy",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
                 },
               ],
               "isNullable": false,
@@ -27161,6 +27437,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isRequired": true,
                   "name": "where",
                 },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
+                },
               ],
               "isNullable": true,
               "name": "findUniquePost",
@@ -27186,6 +27476,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isParameterizable": false,
                   "isRequired": true,
                   "name": "where",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
                 },
               ],
               "isNullable": true,
@@ -27293,6 +27597,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isRequired": false,
                   "name": "distinct",
                 },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
+                },
               ],
               "isNullable": true,
               "name": "findFirstUser",
@@ -27398,6 +27716,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isParameterizable": false,
                   "isRequired": false,
                   "name": "distinct",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
                 },
               ],
               "isNullable": true,
@@ -27531,6 +27863,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isParameterizable": false,
                   "isRequired": false,
                   "name": "orStrategy",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
                 },
               ],
               "isNullable": false,
@@ -27764,6 +28110,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isRequired": true,
                   "name": "where",
                 },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
+                },
               ],
               "isNullable": true,
               "name": "findUniqueUser",
@@ -27789,6 +28149,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isParameterizable": false,
                   "isRequired": true,
                   "name": "where",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
                 },
               ],
               "isNullable": true,
@@ -27896,6 +28270,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isRequired": false,
                   "name": "distinct",
                 },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
+                },
               ],
               "isNullable": true,
               "name": "findFirstUser1",
@@ -28001,6 +28389,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isParameterizable": false,
                   "isRequired": false,
                   "name": "distinct",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
                 },
               ],
               "isNullable": true,
@@ -28134,6 +28536,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isParameterizable": false,
                   "isRequired": false,
                   "name": "orStrategy",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
                 },
               ],
               "isNullable": false,
@@ -28367,6 +28783,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isRequired": true,
                   "name": "where",
                 },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
+                },
               ],
               "isNullable": true,
               "name": "findUniqueUser1",
@@ -28392,6 +28822,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isParameterizable": false,
                   "isRequired": true,
                   "name": "where",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
                 },
               ],
               "isNullable": true,
@@ -28499,6 +28943,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isRequired": false,
                   "name": "distinct",
                 },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
+                },
               ],
               "isNullable": true,
               "name": "findFirstUser2",
@@ -28604,6 +29062,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isParameterizable": false,
                   "isRequired": false,
                   "name": "distinct",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
                 },
               ],
               "isNullable": true,
@@ -28737,6 +29209,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isParameterizable": false,
                   "isRequired": false,
                   "name": "orStrategy",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
                 },
               ],
               "isNullable": false,
@@ -28970,6 +29456,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isRequired": true,
                   "name": "where",
                 },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
+                },
               ],
               "isNullable": true,
               "name": "findUniqueUser2",
@@ -28995,6 +29495,20 @@ exports[`getDMMF > success > @@unique model 1`] = `
                   "isParameterizable": false,
                   "isRequired": true,
                   "name": "where",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
                 },
               ],
               "isNullable": true,
@@ -32127,7 +32641,7 @@ exports[`getDMMF > success > @@unique model 1`] = `
 }
 `;
 
-exports[`getDMMF > success > big schema read 1`] = `194788954`;
+exports[`getDMMF > success > big schema read 1`] = `199328619`;
 
 exports[`getDMMF > success > chinook introspected schema 1`] = `1112822`;
 
@@ -38876,7 +39390,7 @@ exports[`getDMMF > success > multiple files 1`] = `
 }
 `;
 
-exports[`getDMMF > success > odoo introspected schema 1`] = `152056665`;
+exports[`getDMMF > success > odoo introspected schema 1`] = `152207930`;
 
 exports[`getDMMF > success > simple model, mongodb 1`] = `
 {
@@ -52176,6 +52690,14 @@ exports[`getDMMF > success > simple model, postgresql 2`] = `
           ],
         },
         {
+          "name": "RowLockMode",
+          "values": [
+            "update",
+            "noKeyUpdate",
+            "share",
+          ],
+        },
+        {
           "name": "SortOrder",
           "values": [
             "asc",
@@ -55781,6 +56303,20 @@ exports[`getDMMF > success > simple model, postgresql 2`] = `
                   "isRequired": false,
                   "name": "distinct",
                 },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
+                },
               ],
               "isNullable": true,
               "name": "findFirstA",
@@ -55886,6 +56422,20 @@ exports[`getDMMF > success > simple model, postgresql 2`] = `
                   "isParameterizable": false,
                   "isRequired": false,
                   "name": "distinct",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
                 },
               ],
               "isNullable": true,
@@ -56019,6 +56569,20 @@ exports[`getDMMF > success > simple model, postgresql 2`] = `
                   "isParameterizable": false,
                   "isRequired": false,
                   "name": "orStrategy",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
                 },
               ],
               "isNullable": false,
@@ -56252,6 +56816,20 @@ exports[`getDMMF > success > simple model, postgresql 2`] = `
                   "isRequired": true,
                   "name": "where",
                 },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
+                },
               ],
               "isNullable": true,
               "name": "findUniqueA",
@@ -56277,6 +56855,20 @@ exports[`getDMMF > success > simple model, postgresql 2`] = `
                   "isParameterizable": false,
                   "isRequired": true,
                   "name": "where",
+                },
+                {
+                  "inputTypes": [
+                    {
+                      "isList": false,
+                      "location": "enumTypes",
+                      "namespace": "prisma",
+                      "type": "RowLockMode",
+                    },
+                  ],
+                  "isNullable": false,
+                  "isParameterizable": false,
+                  "isRequired": false,
+                  "name": "rowLock",
                 },
               ],
               "isNullable": true,

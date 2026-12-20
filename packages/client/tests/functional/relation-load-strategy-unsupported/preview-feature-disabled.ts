@@ -460,7 +460,7 @@ testMatrix.setupTestSuite(({ provider }, _suiteMeta, _clientMeta, cliMeta) => {
         `)
     })
 
-    test('aggregate', async () => {
+    testIf(provider !== Providers.POSTGRESQL)('aggregate', async () => {
       await expect(
         prisma.user.aggregate({
           // @ts-expect-error
@@ -470,33 +470,71 @@ testMatrix.setupTestSuite(({ provider }, _suiteMeta, _clientMeta, cliMeta) => {
           },
         }),
       ).rejects.toMatchPrismaErrorInlineSnapshot(`
-          "
-          Invalid \`prisma.user.aggregate()\` invocation in
-          /client/tests/functional/relation-load-strategy-unsupported/preview-feature-disabled.ts:0:0
+        "
+        Invalid \`prisma.user.aggregate()\` invocation in
+        /client/tests/functional/relation-load-strategy-unsupported/preview-feature-disabled.ts:0:0
 
-            XX 
-            XX test('aggregate', async () => {
-            XX   await expect(
-          → XX     prisma.user.aggregate({
-                      select: {
-                        _count: {
-                          select: {
-                            _all: true
-                          }
+          XX 
+          XX testIf(provider !== Providers.POSTGRESQL)('aggregate', async () => {
+          XX   await expect(
+        → XX     prisma.user.aggregate({
+                    select: {
+                      _count: {
+                        select: {
+                          _all: true
                         }
-                      },
-                      relationLoadStrategy: "query",
-                      ~~~~~~~~~~~~~~~~~~~~
-                    ? where?: UserWhereInput,
-                    ? orderBy?: UserOrderByWithRelationInput[] | UserOrderByWithRelationInput,
-                    ? cursor?: UserWhereUniqueInput,
-                    ? take?: Int,
-                    ? skip?: Int,
-                    ? metrics?: UserMetricInput[]
-                    })
+                      }
+                    },
+                    relationLoadStrategy: "query",
+                    ~~~~~~~~~~~~~~~~~~~~
+                  ? where?: UserWhereInput,
+                  ? orderBy?: UserOrderByWithRelationInput[] | UserOrderByWithRelationInput,
+                  ? cursor?: UserWhereUniqueInput,
+                  ? take?: Int,
+                  ? skip?: Int
+                  })
 
-          Unknown argument \`relationLoadStrategy\`. Available options are marked with ?."
-        `)
+        Unknown argument \`relationLoadStrategy\`. Available options are marked with ?."
+      `)
+    })
+
+    testIf(provider === Providers.POSTGRESQL)('aggregate (postgresql: metrics is listed)', async () => {
+      await expect(
+        prisma.user.aggregate({
+          // @ts-expect-error
+          relationLoadStrategy: 'query',
+          _count: {
+            _all: true,
+          },
+        }),
+      ).rejects.toMatchPrismaErrorInlineSnapshot(`
+        "
+        Invalid \`prisma.user.aggregate()\` invocation in
+        /client/tests/functional/relation-load-strategy-unsupported/preview-feature-disabled.ts:0:0
+
+          XX 
+          XX testIf(provider === Providers.POSTGRESQL)('aggregate (postgresql: metrics is listed)', async () => {
+          XX   await expect(
+        → XX     prisma.user.aggregate({
+                    select: {
+                      _count: {
+                        select: {
+                          _all: true
+                        }
+                      }
+                    },
+                    relationLoadStrategy: "query",
+                    ~~~~~~~~~~~~~~~~~~~~
+                  ? where?: UserWhereInput,
+                  ? orderBy?: UserOrderByWithRelationInput[] | UserOrderByWithRelationInput,
+                  ? cursor?: UserWhereUniqueInput,
+                  ? take?: Int,
+                  ? skip?: Int,
+                  ? metrics?: UserMetricInput[]
+                  })
+
+        Unknown argument \`relationLoadStrategy\`. Available options are marked with ?."
+      `)
     })
 
     test('groupBy', async () => {
@@ -647,40 +685,75 @@ testMatrix.setupTestSuite(({ provider }, _suiteMeta, _clientMeta, cliMeta) => {
         `)
     })
 
-    test('count', async () => {
+    testIf(provider !== Providers.POSTGRESQL)('count', async () => {
       await expect(
         prisma.user.count({
           // @ts-expect-error
           relationLoadStrategy: 'query',
         }),
       ).rejects.toMatchPrismaErrorInlineSnapshot(`
-          "
-          Invalid \`prisma.user.count()\` invocation in
-          /client/tests/functional/relation-load-strategy-unsupported/preview-feature-disabled.ts:0:0
+        "
+        Invalid \`prisma.user.count()\` invocation in
+        /client/tests/functional/relation-load-strategy-unsupported/preview-feature-disabled.ts:0:0
 
-            XX 
-            XX test('count', async () => {
-            XX   await expect(
-          → XX     prisma.user.count({
-                      select: {
-                        _count: {
-                          select: {
-                            _all: true
-                          }
+          XX 
+          XX testIf(provider !== Providers.POSTGRESQL)('count', async () => {
+          XX   await expect(
+        → XX     prisma.user.count({
+                    select: {
+                      _count: {
+                        select: {
+                          _all: true
                         }
-                      },
-                      relationLoadStrategy: "query",
-                      ~~~~~~~~~~~~~~~~~~~~
-                    ? where?: UserWhereInput,
-                    ? orderBy?: UserOrderByWithRelationInput[] | UserOrderByWithRelationInput,
-                    ? cursor?: UserWhereUniqueInput,
-                    ? take?: Int,
-                    ? skip?: Int,
-                    ? metrics?: UserMetricInput[]
-                    })
+                      }
+                    },
+                    relationLoadStrategy: "query",
+                    ~~~~~~~~~~~~~~~~~~~~
+                  ? where?: UserWhereInput,
+                  ? orderBy?: UserOrderByWithRelationInput[] | UserOrderByWithRelationInput,
+                  ? cursor?: UserWhereUniqueInput,
+                  ? take?: Int,
+                  ? skip?: Int
+                  })
 
-          Unknown argument \`relationLoadStrategy\`. Available options are marked with ?."
-        `)
+        Unknown argument \`relationLoadStrategy\`. Available options are marked with ?."
+      `)
+    })
+
+    testIf(provider === Providers.POSTGRESQL)('count (postgresql: metrics is listed)', async () => {
+      await expect(
+        prisma.user.count({
+          // @ts-expect-error
+          relationLoadStrategy: 'query',
+        }),
+      ).rejects.toMatchPrismaErrorInlineSnapshot(`
+        "
+        Invalid \`prisma.user.count()\` invocation in
+        /client/tests/functional/relation-load-strategy-unsupported/preview-feature-disabled.ts:0:0
+
+          XX 
+          XX testIf(provider === Providers.POSTGRESQL)('count (postgresql: metrics is listed)', async () => {
+          XX   await expect(
+        → XX     prisma.user.count({
+                    select: {
+                      _count: {
+                        select: {
+                          _all: true
+                        }
+                      }
+                    },
+                    relationLoadStrategy: "query",
+                    ~~~~~~~~~~~~~~~~~~~~
+                  ? where?: UserWhereInput,
+                  ? orderBy?: UserOrderByWithRelationInput[] | UserOrderByWithRelationInput,
+                  ? cursor?: UserWhereUniqueInput,
+                  ? take?: Int,
+                  ? skip?: Int,
+                  ? metrics?: UserMetricInput[]
+                  })
+
+        Unknown argument \`relationLoadStrategy\`. Available options are marked with ?."
+      `)
     })
   })
 })

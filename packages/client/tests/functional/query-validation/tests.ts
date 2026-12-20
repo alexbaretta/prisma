@@ -1,3 +1,4 @@
+import { Providers } from '../_utils/providers'
 import { providersSupportingRelationJoins } from '../relation-load-strategy/_common'
 import testMatrix from './_matrix'
 // @ts-ignore
@@ -19,7 +20,7 @@ testMatrix.setupTestSuite((suiteConfig, _suiteMeta, _clientMeta, cliMeta) => {
         /client/tests/functional/query-validation/tests.ts:0:0
 
            XX testMatrix.setupTestSuite((suiteConfig, _suiteMeta, _clientMeta, cliMeta) => {
-           XX   test('include and select are used at the same time', async () => {
+          XX   test('include and select are used at the same time', async () => {
           XX     // @ts-expect-error
         → XX     const result = prisma.user.findMany({
                    select: {},
@@ -180,6 +181,33 @@ testMatrix.setupTestSuite((suiteConfig, _suiteMeta, _clientMeta, cliMeta) => {
                   ? skip?: Int,
                   ? distinct?: UserScalarFieldEnum | UserScalarFieldEnum[],
                   ? relationLoadStrategy?: RelationLoadStrategy
+                  })
+
+          Unknown argument \`notAnArgument\`. Available options are marked with ?."
+        `)
+    } else if (suiteConfig.provider === Providers.POSTGRESQL) {
+      // Prisma Lossless fork: PostgreSQL's findMany also takes keysetAfter and orStrategy (H-12 P3)
+      // and rowLock (raw SQL sweep, I-L).
+      await expect(result).rejects.toMatchPrismaErrorInlineSnapshot(`
+          "
+          Invalid \`prisma.user.findMany()\` invocation in
+          /client/tests/functional/query-validation/tests.ts:0:0
+
+            XX })
+            XX 
+            XX test('unknown argument', async () => {
+          → XX   const result = prisma.user.findMany({
+                    notAnArgument: 123,
+                    ~~~~~~~~~~~~~
+                  ? where?: UserWhereInput,
+                  ? orderBy?: UserOrderByWithRelationInput[] | UserOrderByWithRelationInput,
+                  ? cursor?: UserWhereUniqueInput,
+                  ? take?: Int,
+                  ? skip?: Int,
+                  ? distinct?: UserScalarFieldEnum | UserScalarFieldEnum[],
+                  ? keysetAfter?: Json[],
+                  ? orStrategy?: UserOrStrategyInput,
+                  ? rowLock?: RowLockMode
                   })
 
           Unknown argument \`notAnArgument\`. Available options are marked with ?."

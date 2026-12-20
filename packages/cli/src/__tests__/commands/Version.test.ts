@@ -12,14 +12,14 @@ describe('version', () => {
     const data = await ctx.cli('version')
     expect(data.exitCode).toBe(0)
     expect(cleanSnapshot(data.stdout)).toMatchInlineSnapshot(`
-      "@prisma-lossless/cli    : 7.10.1-lossless.5
-      @prisma-lossless/client : 7.10.1-lossless.5
+      "@prisma-lossless/cli    : 7.10.1-lossless.6
+      @prisma-lossless/client : 7.10.1-lossless.6
       Operating System        : OS
       Architecture            : ARCHITECTURE
       Node.js                 : NODEJS_VERSION
       TypeScript              : TYPESCRIPT_VERSION
       Query Compiler          : enabled
-      PSL                     : @prisma-lossless/prisma-schema-wasm 7.10.1-lossless.6 (4340318450b8a5e8acaa02085b5bf9416eb55f02)
+      PSL                     : @prisma-lossless/prisma-schema-wasm 7.10.1-lossless.7 (8daab45a79baea46497de2db157138c3df92d053)
       Schema Engine           : schema-engine-cli ENGINE_VERSION (at sanitized_path/schema-engine-PLATFORM_PACKAGE/schema-engine)
       Default Engines Hash    : ENGINE_VERSION
       Studio                  : STUDIO_VERSION

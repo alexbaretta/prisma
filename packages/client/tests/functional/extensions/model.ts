@@ -358,6 +358,21 @@ testMatrix.setupTestSuite(
 
           Unknown argument \`badInput\`. Available options are marked with ?."
         `)
+      } else if (provider === Providers.POSTGRESQL) {
+        // Prisma Lossless fork (raw SQL sweep, I-L): PostgreSQL's findUnique also takes rowLock.
+        await expect(xprisma.user.fail()).rejects.toThrowErrorMatchingInlineSnapshot(`
+          "
+          Invalid \`prisma.user.findUnique()\` invocation:
+
+          {
+            badInput: true,
+            ~~~~~~~~
+          ? where?: UserWhereUniqueInput,
+          ? rowLock?: RowLockMode
+          }
+
+          Unknown argument \`badInput\`. Available options are marked with ?."
+        `)
       } else {
         await expect(xprisma.user.fail()).rejects.toThrowErrorMatchingInlineSnapshot(`
           "
