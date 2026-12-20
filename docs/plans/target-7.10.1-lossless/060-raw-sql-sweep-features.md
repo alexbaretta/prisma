@@ -111,7 +111,7 @@ Pre-implementation review (I-2b), 2026-12-20:
   validate); a separate value type (two names for one value).
 - Validation: the unit and functional tests listed.
 
-### [ ] Tasklet I-3a: Compile JSON text order and its keyset
+### [DONE] Tasklet I-3a: Compile JSON text order and its keyset
 
 ```
 A Json field's orderBy accepts { path, sort, nulls?, as: 'text',
@@ -149,6 +149,26 @@ Pre-implementation review (I-3a), 2026-12-20:
   comparison (drops nulls); interpolating the key into the jsonpath
   (injection); ordering by jsonb value (wrong order for strings).
 - Validation: the compiler tests listed, and I-3b's functional suite.
+
+Post-implementation review (I-3a), 2026-12-20: deviation from the
+contract above, decided at implementation. A query-schema list holds
+one element type, so a path cannot mix strings and element objects;
+the shape is `{ path, elementWhere?: { key, equals, path? }, sort,
+nulls?, as?: 'text', collation?: 'bytes' }`. `path` leads to the
+array; `elementWhere.path` reads inside the selected element. This
+allows one element step per ordering, which covers the three NAPI
+shapes, and drops the unlisted name `then`. `as: 'text'` without a
+collation orders in the database collation; a collation without
+`as: 'text'` is an input error. The element is
+`jsonb_path_query_first(<array>, 'strict $[*] ? (exists
+(@.keyvalue() ? (@.key == $k && @.value == $v)))',
+jsonb_build_object('k', $1::text, 'v', $2::text), true)`: the key and
+value are bound, a non-array gives NULL, and a non-object element is
+skipped. `keysetAfter` takes a JSON text key with default nulls only;
+a jsonb value key stays refused. Keysets without a nullable key keep
+the row comparison. Validation: `json_order_by` 13, `or_union` 6 and
+`queries` passed; quaint doctests passed; `prisma-fmt` passed with no
+DMMF change (its schemas have no PostgreSQL Json field).
 
 ### [ ] Tasklet I-3b: Type JSON text order and its keyset
 
