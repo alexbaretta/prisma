@@ -228,16 +228,28 @@ class Parameterizer {
    * its offset is a value and is bound, so every offset shares one compiled plan.
    */
   #handleDatabaseTime(time: DatabaseTimeTaggedValue): DatabaseTimeTaggedValue {
-    const offset = time.value.offsetSeconds
-    if (offset === undefined || offset.$type !== 'Decimal') {
-      return time
-    }
-
+    const { instant, offsetSeconds, offsetMonths } = time.value
     return {
       $type: 'DatabaseTime',
       value: {
-        instant: time.value.instant,
-        offsetSeconds: this.#getOrCreatePlaceholder(offset.value, { type: 'Float' }),
+        instant,
+        ...(offsetSeconds === undefined
+          ? {}
+          : {
+              offsetSeconds:
+                offsetSeconds.$type === 'Decimal'
+                  ? this.#getOrCreatePlaceholder(offsetSeconds.value, { type: 'Float' })
+                  : offsetSeconds,
+            }),
+        // Raw SQL sweep (I-2): the months offset is bound too.
+        ...(offsetMonths === undefined
+          ? {}
+          : {
+              offsetMonths:
+                typeof offsetMonths === 'number'
+                  ? this.#getOrCreatePlaceholder(offsetMonths, { type: 'Int' })
+                  : offsetMonths,
+            }),
       },
     }
   }

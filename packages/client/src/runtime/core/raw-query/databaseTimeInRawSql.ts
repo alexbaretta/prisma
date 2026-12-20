@@ -78,10 +78,15 @@ export function refuseDatabaseTimes(
 
 function databaseTimeSql(time: DatabaseTime): Sql {
   const read = time.instant === 'transaction' ? TRANSACTION_TIME_READ : STATEMENT_TIME_READ
-  if (time.offsetSeconds === undefined) {
-    return raw(read)
+  // Raw SQL sweep (I-2): months first, then seconds, as the query compiler renders them.
+  let rendered = raw(read)
+  if (time.offsetMonths !== undefined) {
+    rendered = new Sql(['(', ' + make_interval(months => ', '))'], [rendered, time.offsetMonths])
   }
-  return new Sql([`(${read} + make_interval(secs => `, '))'], [time.offsetSeconds])
+  if (time.offsetSeconds !== undefined) {
+    rendered = new Sql(['(', ' + make_interval(secs => ', '))'], [rendered, time.offsetSeconds])
+  }
+  return rendered
 }
 
 function withStatementTimeCte(original: Sql, rendered: Sql, clientMethod: string, clientVersion: string): Sql {

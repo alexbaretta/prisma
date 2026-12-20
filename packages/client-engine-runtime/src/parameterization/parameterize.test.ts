@@ -330,6 +330,43 @@ describe('parameterizeQuery', () => {
       expect(result.placeholderValues).toEqual({})
     })
 
+    // Raw SQL sweep (I-2).
+    it('binds the months offset as an Int, next to the seconds offset', () => {
+      const result = parameterizeQuery(
+        findByCreatedAt({
+          $type: 'DatabaseTime',
+          value: { instant: 'transaction', offsetSeconds: { $type: 'Decimal', value: '-1' }, offsetMonths: -3 },
+        }),
+        paramGraph,
+      )
+
+      expect(result.parameterizedQuery.query.arguments).toEqual({
+        where: {
+          createdAt: {
+            $type: 'DatabaseTime',
+            value: {
+              instant: 'transaction',
+              offsetSeconds: { $type: 'Param', value: { name: '%1', type: 'Float' } },
+              offsetMonths: { $type: 'Param', value: { name: '%2', type: 'Int' } },
+            },
+          },
+        },
+      })
+      expect(result.placeholderValues).toEqual({ '%1': '-1', '%2': -3 })
+    })
+
+    it('gives every months offset the same query shape', () => {
+      const shape = (offsetMonths: number) =>
+        JSON.stringify(
+          parameterizeQuery(
+            findByCreatedAt({ $type: 'DatabaseTime', value: { instant: 'statement', offsetMonths } }),
+            paramGraph,
+          ).parameterizedQuery,
+        )
+
+      expect(shape(1)).toBe(shape(-12))
+    })
+
     it('gives every offset the same query shape', () => {
       const shape = (seconds: string) =>
         JSON.stringify(parameterizeQuery(findByCreatedAt(time('statement', seconds)), paramGraph).parameterizedQuery)

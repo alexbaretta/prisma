@@ -310,13 +310,14 @@ function serializeArgumentsValue(
   // database-time tag; a plain object with a `$type` key is wrapped as `Raw` below and can never be
   // read as one.
   if (isDatabaseTime(jsValue)) {
-    const offset = jsValue.offsetSeconds
+    const { offsetSeconds, offsetMonths } = jsValue
     return {
       $type: 'DatabaseTime',
-      value:
-        offset === undefined
-          ? { instant: jsValue.instant }
-          : { instant: jsValue.instant, offsetSeconds: { $type: 'Decimal', value: offset.toFixed() } },
+      value: {
+        instant: jsValue.instant,
+        ...(offsetSeconds === undefined ? {} : { offsetSeconds: { $type: 'Decimal', value: offsetSeconds.toFixed() } }),
+        ...(offsetMonths === undefined ? {} : { offsetMonths }),
+      },
     }
   }
 

@@ -51,3 +51,40 @@ describe.each([
 test('the two instants are distinct values', () => {
   expect(transactionTime().instant).not.toBe(statementTime().instant)
 })
+
+// Raw SQL sweep (I-2): calendar-month offsets.
+describe('months', () => {
+  test('plusMonths and minusMonths sum into one months offset, shown before the seconds', () => {
+    const time = statementTime().plusSeconds(30).minusMonths(3).plusMonths(1)
+    expect(time.offsetMonths).toBe(-2)
+    expect(time.offsetSeconds?.toFixed()).toBe('30')
+    expect(String(time)).toBe('Prisma.statementTime().minusMonths(2).plusSeconds(30)')
+    expect(statementTime().offsetMonths).toBeUndefined()
+    expect(String(transactionTime().plusMonths(0))).toBe('Prisma.transactionTime().plusMonths(0)')
+  })
+
+  test('the order of the methods does not matter: months always apply first', () => {
+    const a = transactionTime().minusSeconds(1).minusMonths(1)
+    const b = transactionTime().minusMonths(1).minusSeconds(1)
+    expect(String(a)).toBe(String(b))
+    expect([a.offsetMonths, a.offsetSeconds?.toFixed()]).toEqual([b.offsetMonths, b.offsetSeconds?.toFixed()])
+  })
+
+  test.each([1.5, NaN, Infinity, 2 ** 53, '3'])('rejects %s months', (months) => {
+    expect(() => transactionTime().plusMonths(months as number)).toThrow(
+      'DatabaseTime.plusMonths() expects a safe integer number of months',
+    )
+    expect(() => transactionTime().minusMonths(months as number)).toThrow(
+      'DatabaseTime.minusMonths() expects a safe integer number of months',
+    )
+  })
+
+  test('rejects a months offset PostgreSQL cannot take', () => {
+    expect(() => transactionTime().plusMonths(2 ** 31)).toThrow('out of range')
+    expect(() =>
+      transactionTime()
+        .plusMonths(2 ** 31 - 1)
+        .plusMonths(1),
+    ).toThrow('out of range')
+  })
+})

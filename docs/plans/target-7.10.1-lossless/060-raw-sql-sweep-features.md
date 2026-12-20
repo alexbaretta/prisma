@@ -81,7 +81,7 @@ single parameterized row). Validation: `database_time` 22 passed,
 quaint's PostgreSQL visitor tests and doctests passed, the `queries`
 snapshots passed.
 
-### [ ] Tasklet I-2b: Add plusMonths and minusMonths to the client
+### [DONE] Tasklet I-2b: Add plusMonths and minusMonths to the client
 
 ```
 DatabaseTime.plusMonths(n) and minusMonths(n), n a safe integer,

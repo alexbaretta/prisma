@@ -420,6 +420,36 @@ testMatrix.setupTestSuite(
       })
 
       // H-13: the transaction time, `now()`, in filters and writes.
+      // Raw SQL sweep (I-2).
+      test('I-2: a months offset filters and writes, months applied before seconds', async () => {
+        await prisma.$transaction(async (tx) => {
+          const now = await tx.$transactionTime()
+          await tx.token.create({
+            data: { expiresAt: Prisma.transactionTime().minusMonths(4), seenAt: Prisma.transactionTime(), doc },
+          })
+          await tx.token.create({
+            data: { expiresAt: Prisma.transactionTime().minusMonths(2), seenAt: Prisma.transactionTime(), doc },
+          })
+          const older = await tx.token.findMany({
+            where: { expiresAt: { lt: Prisma.transactionTime().minusMonths(3) } },
+          })
+          expect(older).toHaveLength(1)
+          const [written] = await tx.$queryRaw<{ ok: boolean }[]>`
+            SELECT "expiresAt" = ${Prisma.transactionTime().minusMonths(4)} AS "ok"
+            FROM "Token" WHERE "expiresAt" < ${Prisma.transactionTime().minusMonths(3)}`
+          expect(written.ok).toBe(true)
+          const statementShifted = await tx.token.findMany({
+            where: { expiresAt: { gte: Prisma.statementTime().minusSeconds(1).minusMonths(2) } },
+          })
+          expect(statementShifted).toHaveLength(1)
+          expect(now).toBeInstanceOf(Date)
+        })
+      })
+
+      test('I-2: a fractional months offset is refused in the client', () => {
+        expect(() => Prisma.transactionTime().minusMonths(1.5)).toThrow('expects a safe integer number of months')
+      })
+
       test('H-13: transactionTime() writes and compares the transaction time', async () => {
         // A timestamp(3) column holds the microsecond instant rounded to the millisecond.
         const expectRoundedToMs = (stored: Date | null, instant: Date) =>
@@ -494,6 +524,20 @@ testMatrix.setupTestSuite(
           expect(row.t.getTime()).toBe(txTime.getTime())
           expect(row.d.getTime() - txTime.getTime()).toBe(1500)
           expect(row.n.getTime() - txTime.getTime()).toBe(-2000)
+        })
+
+        // Raw SQL sweep (I-2).
+        test('months offsets render as PostgreSQL interval arithmetic, months before seconds', async () => {
+          const [row] = await prisma.$queryRaw<{ ok: boolean; ordered: boolean; t: Date; m: Date }[]>`
+            SELECT ${Prisma.transactionTime().minusMonths(3)} = now() - INTERVAL '3 months' AS "ok",
+              ${Prisma.transactionTime().minusSeconds(1).minusMonths(1)}
+                = ${Prisma.transactionTime().minusMonths(1).minusSeconds(1)} AS "ordered",
+              ('2026-03-31 00:00:00+00'::timestamptz + make_interval(months => -1)) AS "m",
+              now() AS "t"`
+          expect(row.ok).toBe(true)
+          expect(row.ordered).toBe(true)
+          // Month-end clamping is PostgreSQL's.
+          expect(row.m.toISOString()).toBe('2026-02-28T00:00:00.000Z')
         })
 
         test('a raw write in a WITH statement and a raw window ranking compare with the statement time', async () => {

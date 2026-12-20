@@ -78,14 +78,16 @@ export type PlaceholderTaggedValue = { $type: 'Param'; value: Placeholder }
 /**
  * Prisma Lossless fork (feature A, H-13): a database time, `Prisma.transactionTime()` (`instant:
  * 'transaction'`) or `Prisma.statementTime()` (`instant: 'statement'`). A bare time has no
- * `offsetSeconds`; an offset time carries a signed number of seconds. The instant is part of the
- * query's shape and is never parameterized.
+ * `offsetSeconds`; an offset time carries a signed number of seconds, and (raw SQL sweep, I-2)
+ * `offsetMonths` a signed integer number of calendar months, applied first. The instant is part
+ * of the query's shape and is never parameterized.
  */
 export type DatabaseTimeTaggedValue = {
   $type: 'DatabaseTime'
   value: {
     instant: 'transaction' | 'statement'
     offsetSeconds?: DecimalTaggedValue | PlaceholderTaggedValue
+    offsetMonths?: number | PlaceholderTaggedValue
   }
 }
 
