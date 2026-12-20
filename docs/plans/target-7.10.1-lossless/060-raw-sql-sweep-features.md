@@ -338,7 +338,7 @@ and core-tests suites, and prisma-fmt with the DMMF expectation
 updated (the `rowLock` argument on the five fields; no new type outside
 `RowLockMode`) passed.
 
-### [ ] Tasklet I-Lc: Add the row lock to the client
+### [DONE] Tasklet I-Lc: Add the row lock to the client
 
 ```
 The generated find arguments carry rowLock?: RowLockMode from the DMMF
@@ -372,6 +372,27 @@ Pre-implementation review (I-Lc), 2026-12-20:
 - Rejected: an engine-side refusal (the engine does not know whether
   the caller is in a transaction).
 - Validation: the unit and functional tests listed.
+
+Post-implementation review (I-Lc), 2026-12-20: the request handler
+refuses `rowLock` without a transaction (a validation error naming the
+method), and a batch transaction of one locking query takes the batch
+path, as one stating a transaction mode does, so the lock is held
+until commit. `getBatchId` returns none for a locking findUnique;
+count's arguments omit `rowLock`. The functional run found that the
+engine's batch compaction still merged two locking findUniques of one
+interactive transaction into a findMany without the lock: fixed in the
+engines ("Compile the row lock: never compact a locking batch"; a
+batch holding a row lock is not compacted). Evidence, on a dev wasm of
+the engines branch through an uncommitted pnpm override (removed
+afterwards): getBatchId 4, parameterize 38, generators js 21 and ts
+50; on js_pg, database-time, json-order-by-pg, next-sequence-value-pg
+and row-lock-pg 52 passed; row-lock-pg types 3 passed;
+relation-load-strategy-unsupported 15 passed on js_better_sqlite3 and
+13 of 15 on js_pg. The two js_pg failures (aggregate and count, whose
+PostgreSQL lists also hold H-12's `metrics`) predate this sweep; their
+snapshots are unchanged. The suites' own faults are fixed in "Run the
+sweep's functional suites". The months clamp in database-time is now
+compared as a timestamp without zone.
 
 ### [ ] Tasklet I-R: Release 7.10.1-lossless.6
 
