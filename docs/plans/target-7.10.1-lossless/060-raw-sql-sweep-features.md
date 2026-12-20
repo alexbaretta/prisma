@@ -1,0 +1,323 @@
+# Feature Batch I: Raw SQL Sweep Features
+
+Status: APPROVED 2026-12-16 by the GWEN plan `2026-12-16-raw-sql-sweep`
+(its questions 3, 11 and 18). The stakeholder's method (2026-12-16): a
+raw SQL pattern that repeats is a missing Prisma Lossless feature, to
+be added to the fork. The stakeholder chose "Authorize an agent" for
+building and publishing the `@prisma-lossless` releases the plan needs
+(GWEN `AGENTS.md`, "Standing Prisma Lossless release publication").
+The row lock comes from ruling R6 (stakeholder, 2026-12-19): known
+contention keeps an explicit row lock under `READ COMMITTED`, and
+defensive locks become `SERIALIZABLE`. Ruling R11 moves every claim onto
+GWEN's async engine, so the row lock has no wait policy. That plan is
+the request and the coding approval for every tasklet below. New public
+names are confirmed by the user before I-R.
+
+Branch: `target-7.10.1-lossless` in `prisma` and `prisma-engines`.
+
+## 1. Scope
+
+- I-2: calendar-month offsets on database time.
+- I-3: JSON text order in byte collation, a key-selected array element
+  in a JSON path, and `keysetAfter` on such a key across nulls.
+- I-5: reading a sequence's next value.
+- I-L: a row lock on the root finds.
+- I-R: wasm builds and the release, then publication.
+
+PostgreSQL only. Other providers refuse the new inputs clearly.
+
+## 2. Tasklets
+
+Order: I-2a, I-2b, I-3a, I-3b, I-5, I-La, I-Lb, I-Lc, I-R. Each
+tasklet gets one commit in each repository it touches, with its tests.
+
+### [ ] Tasklet I-2a: Compile month offsets
+
+```
+DatabaseTime gains offsetMonths, an optional integer next to
+offsetSeconds. Wire form: { instant, offsetSeconds?, offsetMonths? }.
+PostgreSQL renders the instant, then + make_interval(months => $m),
+then the seconds offset. Months always come first, whatever order the
+client methods were called in, because interval arithmetic does not
+commute. The session time zone applies (GWEN's pools are UTC), so
+minusMonths(3) equals - INTERVAL '3 months', with month-end clamping
+done by PostgreSQL. Other providers refuse it, as they refuse
+database time today. Files: query-structure database_time.rs, schema
+constants.rs (OFFSET_MONTHS) and fields/database_time_type.rs,
+request-handlers protocol_adapter.rs, core extractors/database_time.rs,
+sql-query-builder database_time.rs, quaint function/database_time.rs
+and visitor/postgres.rs. Tests: query-compiler tests/database_time.rs
+(months alone, months with seconds, a filter and a data value, both
+instants, the refusal).
+```
+
+Pre-implementation review (I-2a), 2026-12-20:
+
+- Problem: GWEN computes calendar-month windows (billing follow-ups,
+  K08) in raw SQL, because database time has only a seconds offset and
+  a month is not a fixed number of seconds.
+- Contract: a months offset, bound as a parameter, applied before the
+  seconds offset. The result equals PostgreSQL's own interval
+  arithmetic on the same instant.
+- Layer: the existing database-time value from the wire to quaint. The
+  same path as `offsetSeconds`, so filters, data values and relation
+  filters accept it with no new code paths.
+- Rejected: a single interval string (needs parsing and lets the client
+  build SQL text); summing months into seconds in the client (wrong
+  across month lengths); applying offsets in call order (an order the
+  caller cannot see would change the result; one fixed order is
+  documented instead).
+- Validation: compiler snapshot tests for each shape listed, and the
+  functional suite of I-2b on `js_pg`.
+
+### [ ] Tasklet I-2b: Add plusMonths and minusMonths to the client
+
+```
+DatabaseTime.plusMonths(n) and minusMonths(n), n a safe integer,
+otherwise a validation error naming the method. They compose with the
+seconds methods: the client sums each kind and documents that months
+apply first. toString shows them. Raw Prisma.sql interpolation renders
+them as I-2a does. The months offset becomes a placeholder in the
+parameterized plan, as the seconds offset is. Files:
+client-runtime-utils database-time.ts, json-protocol index.ts, client
+serializeJsonQuery.ts and raw-query/databaseTimeInRawSql.ts,
+client-engine-runtime parameterization/parameterize.ts. Tests:
+parameterize.test.ts, client-runtime-utils database-time.test.ts, and
+the functional suite database-time on js_pg (a filter against
+- interval '3 months', both instants, raw interpolation, the
+non-integer refusal, minusSeconds(1).minusMonths(1) equal to
+minusMonths(1).minusSeconds(1) on a month end).
+```
+
+Pre-implementation review (I-2b), 2026-12-20:
+
+- Problem: the client cannot express I-2a's offset.
+- Contract: two methods, the same validation style as `plusSeconds`;
+  the same value works in model queries and in raw SQL templates.
+- Layer: the existing `DatabaseTime` value class, serializer, raw SQL
+  renderer and parameterizer.
+- Rejected: a `plusInterval` taking a string (a second syntax to
+  validate); a separate value type (two names for one value).
+- Validation: the unit and functional tests listed.
+
+### [ ] Tasklet I-3a: Compile JSON text order and its keyset
+
+```
+A Json field's orderBy accepts { path, sort, nulls?, as: 'text',
+collation: 'bytes' }, ordering by #>> text in COLLATE "C". A path
+segment may be { elementWhere: { key, equals }, then: <segment> },
+selecting the first array element whose key member equals the given
+string, rendered as a bound jsonb_path_query_first variable, never
+interpolated. The existing keysetAfter (H-12 P3) accepts such a JSON
+text key, whose tuple element may be null: rows strictly after that
+position in the ordering, NULLS LAST ascending and NULLS FIRST
+descending, the unique field as tiebreak, expanded as an OR of prefix
+equalities instead of a row-value comparison where a key can be null
+(a row comparison drops nulls), so a page survives the cursor row's
+deletion. No second keyset argument. Files: query-structure
+order_by.rs and filter/keyset.rs, schema order_by_objects.rs and
+fields/arguments.rs, core extractors/query_arguments.rs and
+extractors/keyset.rs, sql-query-builder ordering.rs and
+filter/visitor.rs, quaint visitor/postgres.rs, prisma-fmt
+get_dmmf.rs. Tests: query-compiler tests/json_order_by.rs (text order,
+byte collation, the keyed element, keysetAfter both ways across nulls,
+bound variables).
+```
+
+Pre-implementation review (I-3a), 2026-12-20:
+
+- Problem: GWEN's NAPI lists page in raw SQL by a string inside JSON
+  (a stored field, a customData key, a payment transaction field) in
+  byte order. H-5 orders by the jsonb value, which sorts strings in the
+  database collation and cannot select an array element by key, and
+  H-12 P3's `keysetAfter` takes no JSON key and no nulls.
+- Contract: text order in `"C"` collation; a keyed element bound as a
+  jsonpath variable; keyset positions that include null.
+- Layer: H-5's order-by path and H-12 P3's keyset, extended in place.
+- Rejected: a second keyset argument (two ways to page); a row-value
+  comparison (drops nulls); interpolating the key into the jsonpath
+  (injection); ordering by jsonb value (wrong order for strings).
+- Validation: the compiler tests listed, and I-3b's functional suite.
+
+### [ ] Tasklet I-3b: Type JSON text order and its keyset
+
+```
+The generated input types carry the JSON text orderBy entry, and
+keysetAfter's tuple element for it is string | null. Files:
+TSClient/Input.ts and TSClient/Args.ts of client-generator-ts and
+client-generator-js, and client types/exported/Result.ts
+(KeysetValues, which derives the tuple from the orderBy). Tests: a new
+functional suite json-order-by-pg on js_pg (a stored field, a
+customData key, a payment transaction field; pages forward and
+backward; a deleted cursor row; non-ASCII strings in byte order) and
+the types.
+```
+
+Pre-implementation review (I-3b), 2026-12-20:
+
+- Problem: the generated client does not type I-3a's inputs.
+- Contract: static types that match the DMMF, with the keyset tuple
+  derived from the orderBy, as today.
+- Layer: the two generators and `KeysetValues`.
+- Rejected: an untyped `Prisma.JsonValue` key (loses the tuple check).
+- Validation: the functional suite and its type tests.
+
+### [ ] Tasklet I-5: Add a sequence's next value to the client
+
+```
+$nextSequenceValue({ table, column }) on PostgreSQL clients and
+interactive transaction clients returns a bigint from
+SELECT nextval(pg_get_serial_sequence($1, $2)), the schema-qualified
+table and the column bound as parameters, never interpolated, because
+a serial column's sequence name is derived and may be truncated at 63
+characters. An unknown table or a column without a sequence is an
+error naming both. Other providers refuse it. Files: client
+getPrismaClient.ts, PrismaClient.ts of client-generator-ts and
+client-generator-js, client types/exported/Extensions.ts. Tests: a new
+functional suite next-sequence-value-pg on js_pg (consecutive values,
+a table name longer than the sequence's truncated name, inside a
+transaction, a missing sequence's error, an injection attempt as a
+name) and the SQLite refusal.
+```
+
+Pre-implementation review (I-5), 2026-12-20:
+
+- Problem: GWEN reserves serial values before inserts with raw
+  `nextval`, naming the derived and sometimes truncated sequence (K12).
+- Contract: one method that resolves the sequence from the table and
+  column inside PostgreSQL, with both bound.
+- Layer: the client, as a fixed parameterized raw statement through the
+  existing raw query path. No engine change is needed.
+- Rejected: taking the sequence name (the derived name is the problem);
+  an engine operation (more surface for one statement).
+- Validation: the functional suite listed.
+
+### [ ] Tasklet I-La: Add the locking clause to quaint
+
+```
+Select gains an optional locking clause: a mode (Update, NoKeyUpdate,
+Share) and the table it locks. The visitor writes FOR <mode> OF <that
+table's alias, or its name> after LIMIT and OFFSET, and before the
+trailing comment. There is no wait policy. Files: quaint ast/select.rs,
+visitor.rs and visitor/postgres.rs. Tests: visitor tests for each mode,
+an aliased and an unaliased table, with LIMIT and OFFSET.
+```
+
+Pre-implementation review (I-La), 2026-12-20:
+
+- Problem: quaint's `Select` cannot express a locking clause.
+- Contract: three modes, always with `OF` one table, so a joined
+  statement never locks more than the named table.
+- Layer: the AST and the PostgreSQL visitor. Other visitors never
+  receive one, because the compiler only builds it for PostgreSQL.
+- Rejected: `SKIP LOCKED` and `NOWAIT` (R11 moves the claims that used
+  them onto GWEN's async engine); a lock without `OF` (it would lock
+  joined tables).
+- Validation: the visitor tests listed.
+
+### [ ] Tasklet I-Lb: Compile the row lock
+
+```
+PostgreSQL only; other providers' schemas lack the argument, so a call
+is a validation error naming it. The root findUnique,
+findUniqueOrThrow, findFirst, findFirstOrThrow and findMany fields take
+rowLock: RowLockMode, an enum in the prisma namespace with the values
+update, noKeyUpdate and share (FOR UPDATE, FOR NO KEY UPDATE,
+FOR SHARE). The root statement ends in FOR <mode> OF <root table
+alias>, after LIMIT and OFFSET, so only the queried model's rows are
+locked: relation filters are subqueries and stay unlocked, and an
+included relation (either load strategy) is never locked. Rows are
+locked in the statement's order, so a findMany with rowLock needs an
+orderBy, and refuses a negative take (the client would reverse the
+locked order), distinct and orStrategy (PostgreSQL refuses FOR UPDATE
+with DISTINCT and UNION). Each refusal is an input error naming
+rowLock and the other argument. Nested relation selections never take
+the argument. The mode is structural, not a query parameter. Files:
+query-structure query_arguments.rs; schema constants.rs,
+identifier_type.rs, build/enum_types.rs, fields/arguments.rs,
+output_types/query_type.rs; core query_ast/read.rs,
+extractors/query_arguments.rs, read/one.rs, write/utils.rs;
+query-compiler translate/query/read.rs; sql-query-builder lib.rs.
+Tests: query-compiler tests/row_lock.rs (each mode on each find, OF the
+root alias with a relation filter and with a join-strategy include,
+after LIMIT, the four refusals, SQLite's missing argument), and the
+argument lists of prisma-fmt get_dmmf.rs and core-tests
+unknown_argument.expected.json.
+```
+
+Pre-implementation review (I-Lb), 2026-12-20:
+
+- Problem: GWEN keeps row locks under R6 (68 kept rows) and can only
+  take them in raw SQL today.
+- Contract: a lock on the queried model's rows only, in a defined
+  order, refused wherever PostgreSQL or the client would change which
+  rows are locked or in what order.
+- Layer: the query schema (argument and enum), the extractor, the read
+  AST and the root select builder.
+- Rejected: locking includes or relation filters (wider locks than
+  asked, and deadlock risk); a lock without an order on `findMany`
+  (lock order would depend on the plan); a bound mode parameter (the
+  SQL text differs per mode).
+- Validation: the compiler tests listed, and I-Lc's functional suite.
+
+### [ ] Tasklet I-Lc: Add the row lock to the client
+
+```
+The generated find arguments carry rowLock?: RowLockMode from the DMMF
+(Prisma.RowLockMode, a string literal union). count's arguments,
+derived from findMany's, exclude it as they exclude
+relationLoadStrategy. A call with rowLock outside a transaction
+(interactive or batch) is refused by the client before it reaches the
+engine, with an error naming the method: an autocommit statement
+would release the lock at once. A findUnique with rowLock is never
+batched into a findMany (getBatchId returns none), so each lock is
+taken in its call's order. Files: client RequestHandler.ts and
+jsonProtocol/getBatchId.ts, TSClient/Model.ts of client-generator-ts
+and client-generator-js. Tests: getBatchId.test.ts;
+parameterize.test.ts (the mode stays structural); the argument list
+of relation-load-strategy-unsupported/preview-feature-disabled.ts; a
+new functional suite row-lock-pg on js_pg (each mode blocks the
+conflicting statement of a second transaction and not a compatible
+one, ordered findMany locks, findUnique in a transaction unbatched, an
+include left unlocked, the refusal outside a transaction, the engine's
+refusals), and the types (rowLock accepted on the finds, refused on
+count).
+```
+
+Pre-implementation review (I-Lc), 2026-12-20:
+
+- Problem: a lock taken outside a transaction is released at once, and
+  `findUnique` batching would merge locks into one unordered statement.
+- Contract: refusal outside a transaction; no batching with a lock.
+- Layer: the request handler (which knows the transaction) and the
+  batch key.
+- Rejected: an engine-side refusal (the engine does not know whether
+  the caller is in a transaction).
+- Validation: the unit and functional tests listed.
+
+### [ ] Tasklet I-R: Release 7.10.1-lossless.6
+
+```
+Both wasm packages, query-compiler-wasm and prisma-schema-wasm, are
+built locally at 7.10.1-lossless.7 from the I-2a, I-3a and I-Lb
+engines tree: cargo build --profile release
+--target=wasm32-unknown-unknown -p prisma-schema-build, then
+WASM_BUILD_PROFILE=release NPM_PACKAGE_VERSION=7.10.1-lossless.7
+out=<dir> ./prisma-schema-wasm/scripts/install.sh, and
+./build.sh 7.10.1-lossless.7 <out> for the query compiler. The schema
+engine is unchanged and stays 7.10.1-lossless.4. Pin both wasm
+packages at .7, bump the fork from 7.10.1-lossless.5 to .6 (every file
+outside docs/plans naming .5, pnpm-workspace.yaml's
+minimumReleaseAgeExclude, the version snapshots and getDmmf.test.ts
+snapshot). Gate: repo-root build, repo-root tests with exactly the
+recorded baseline failures, the functional suites with js_pg and
+js_better_sqlite3, publish dry run. Publish both wasm packages, then
+pnpm publish-lossless-public; latest on the new versions; every
+release package answers npm view; a consumer smoke test runs generate
+and the four features.
+```
+
+New public names (for the user to confirm before I-R): `offsetMonths`,
+`plusMonths`, `minusMonths` (I-2); `as: 'text'`, `collation: 'bytes'`,
+`elementWhere` (I-3); `$nextSequenceValue` (I-5); `rowLock`,
+`RowLockMode`, `update`, `noKeyUpdate`, `share` (I-L).
