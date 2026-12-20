@@ -9,7 +9,7 @@ testMatrix.setupTestSuite(({ provider }, _suiteMeta, _clientMeta, cliMeta) => {
   const relationJoinsDisabled = !cliMeta.previewFeatures.includes('relationJoins')
 
   describeIf(relationJoinsDisabled)('relationLoadStrategy with no relationJoins preview feature', () => {
-    test('findMany', async () => {
+    testIf(provider !== Providers.POSTGRESQL)('findMany', async () => {
       await expect(
         prisma.user.findMany({
           // @ts-expect-error
@@ -40,7 +40,16 @@ testMatrix.setupTestSuite(({ provider }, _suiteMeta, _clientMeta, cliMeta) => {
         `)
     })
 
-    test('findFirst', async () => {
+    testIf(provider === Providers.POSTGRESQL)('findMany (postgresql: rowLock is listed)', async () => {
+      await expect(
+        prisma.user.findMany({
+          // @ts-expect-error
+          relationLoadStrategy: 'query',
+        }),
+      ).rejects.toMatchPrismaErrorInlineSnapshot()
+    })
+
+    testIf(provider !== Providers.POSTGRESQL)('findFirst', async () => {
       await expect(
         prisma.user.findFirst({
           // @ts-expect-error
@@ -74,7 +83,19 @@ testMatrix.setupTestSuite(({ provider }, _suiteMeta, _clientMeta, cliMeta) => {
         `)
     })
 
-    test('findFirstOrThrow', async () => {
+    testIf(provider === Providers.POSTGRESQL)('findFirst (postgresql: rowLock is listed)', async () => {
+      await expect(
+        prisma.user.findFirst({
+          // @ts-expect-error
+          relationLoadStrategy: 'query',
+          where: {
+            login: 'user',
+          },
+        }),
+      ).rejects.toMatchPrismaErrorInlineSnapshot()
+    })
+
+    testIf(provider !== Providers.POSTGRESQL)('findFirstOrThrow', async () => {
       await expect(
         prisma.user.findFirstOrThrow({
           // @ts-expect-error
@@ -108,7 +129,19 @@ testMatrix.setupTestSuite(({ provider }, _suiteMeta, _clientMeta, cliMeta) => {
         `)
     })
 
-    test('findUnique', async () => {
+    testIf(provider === Providers.POSTGRESQL)('findFirstOrThrow (postgresql: rowLock is listed)', async () => {
+      await expect(
+        prisma.user.findFirstOrThrow({
+          // @ts-expect-error
+          relationLoadStrategy: 'query',
+          where: {
+            login: 'user',
+          },
+        }),
+      ).rejects.toMatchPrismaErrorInlineSnapshot()
+    })
+
+    testIf(provider !== Providers.POSTGRESQL)('findUnique', async () => {
       await expect(
         prisma.user.findUnique({
           // @ts-expect-error
@@ -137,7 +170,19 @@ testMatrix.setupTestSuite(({ provider }, _suiteMeta, _clientMeta, cliMeta) => {
         `)
     })
 
-    test('findUniqueOrThrow', async () => {
+    testIf(provider === Providers.POSTGRESQL)('findUnique (postgresql: rowLock is listed)', async () => {
+      await expect(
+        prisma.user.findUnique({
+          // @ts-expect-error
+          relationLoadStrategy: 'query',
+          where: {
+            login: 'user',
+          },
+        }),
+      ).rejects.toMatchPrismaErrorInlineSnapshot()
+    })
+
+    testIf(provider !== Providers.POSTGRESQL)('findUniqueOrThrow', async () => {
       await expect(
         prisma.user.findUniqueOrThrow({
           // @ts-expect-error
@@ -164,6 +209,18 @@ testMatrix.setupTestSuite(({ provider }, _suiteMeta, _clientMeta, cliMeta) => {
 
           Unknown argument \`relationLoadStrategy\`. Available options are marked with ?."
         `)
+    })
+
+    testIf(provider === Providers.POSTGRESQL)('findUniqueOrThrow (postgresql: rowLock is listed)', async () => {
+      await expect(
+        prisma.user.findUniqueOrThrow({
+          // @ts-expect-error
+          relationLoadStrategy: 'query',
+          where: {
+            login: 'user',
+          },
+        }),
+      ).rejects.toMatchPrismaErrorInlineSnapshot()
     })
 
     test('create', async () => {

@@ -537,7 +537,8 @@ class ModelDelegate {
 
     const genericDelegateParams = [extArgsParam, ts.genericParameter('GlobalOmitOptions').default(ts.objectType())]
 
-    const excludedArgsForCount = ['select', 'include', 'distinct', 'omit']
+    // Prisma Lossless fork (raw SQL sweep, I-L): count takes no `rowLock` (only PostgreSQL's finds have one).
+    const excludedArgsForCount = ['select', 'include', 'distinct', 'omit', 'rowLock']
     if (this.context.isPreviewFeatureOn('relationJoins')) {
       excludedArgsForCount.push('relationLoadStrategy')
     }

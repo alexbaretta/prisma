@@ -17,6 +17,7 @@ import {
   PrismaClientKnownRequestError,
   PrismaClientRustPanicError,
   PrismaClientUnknownRequestError,
+  PrismaClientValidationError,
 } from '.'
 import { AccelerateExtensionFetchDecorator } from './core/engines/common/Engine'
 import { QueryEngineResultData } from './core/engines/common/types/QueryEngine'
@@ -24,7 +25,7 @@ import { statesTransactionMode } from './core/engines/common/types/Transaction'
 import { throwValidationException } from './core/errorRendering/throwValidationException'
 import { createApplyBatchExtensionsFunction } from './core/extensions/applyQueryExtensions'
 import { MergedExtensionsList } from './core/extensions/MergedExtensionsList'
-import { getBatchId } from './core/jsonProtocol/getBatchId'
+import { getBatchId, hasRowLock } from './core/jsonProtocol/getBatchId'
 import { isWrite } from './core/jsonProtocol/isWrite'
 import { GlobalOmitOptions } from './core/jsonProtocol/serializeJsonQuery'
 import { PrismaPromiseInteractiveTransaction, PrismaPromiseTransaction } from './core/request/PrismaPromise'
@@ -111,9 +112,13 @@ export class RequestHandler {
 
       singleLoader: async (request) => {
         // Prisma Lossless fork: a batch transaction of one query that states an access mode or
-        // deferrability still needs its transaction, which only the batch path opens (and the
-        // transaction manager validates); without one the mode would be silently ignored.
-        if (request.transaction?.kind === 'batch' && statesTransactionMode(request.transaction)) {
+        // deferrability, or that locks rows (raw SQL sweep, I-L), still needs its transaction,
+        // which only the batch path opens (and the transaction manager validates); without one
+        // the mode would be silently ignored, and the lock released at once.
+        if (
+          request.transaction?.kind === 'batch' &&
+          (statesTransactionMode(request.transaction) || hasRowLock(request.protocolQuery))
+        ) {
           const [result] = await batchLoader([request])
           if (result instanceof Error) {
             throw result
@@ -161,6 +166,14 @@ export class RequestHandler {
 
   async request(params: RequestParams) {
     try {
+      // Prisma Lossless fork (raw SQL sweep, I-L): an autocommit statement would release its row
+      // lock at once.
+      if (params.transaction === undefined && hasRowLock(params.protocolQuery)) {
+        throw new PrismaClientValidationError(
+          `\`${params.clientMethod}()\` with \`rowLock\` must run in a transaction (\`$transaction\`): outside one the lock is released when the statement ends.`,
+          { clientVersion: this.client._clientVersion },
+        )
+      }
       return await this.dataloader.request(params)
     } catch (error) {
       const { clientMethod, callsite, transaction, args, modelName } = params

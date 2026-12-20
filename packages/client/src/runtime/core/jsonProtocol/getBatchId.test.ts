@@ -40,6 +40,22 @@ test('getBatchId for findUnique', () => {
   ).toMatchInlineSnapshot(`"User((where (id)))($composites $scalars)"`)
 })
 
+// Prisma Lossless fork (raw SQL sweep, I-L): each locking findUnique runs alone, in its call's order.
+test('getBatchId for a findUnique with a row lock', () => {
+  for (const action of ['findUnique', 'findUniqueOrThrow'] as const) {
+    expect(
+      getBatchId({
+        modelName: 'User',
+        action,
+        query: {
+          arguments: { where: { id: '123' }, rowLock: 'update' },
+          selection: { $scalars: true },
+        },
+      }),
+    ).toBeUndefined()
+  }
+})
+
 test('getBatchId for findUniqueOrThrow', () => {
   expect(
     getBatchId({

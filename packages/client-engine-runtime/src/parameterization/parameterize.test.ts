@@ -267,6 +267,25 @@ describe('parameterizeQuery', () => {
         where: { status: enumValue },
       })
     })
+
+    // Prisma Lossless fork (raw SQL sweep, I-L): the query schema marks `rowLock` as not
+    // parameterizable, so each mode keeps its own SQL text and cache entry.
+    it('keeps a row lock mode structural', () => {
+      const shape = (rowLock: string) =>
+        parameterizeQuery(
+          {
+            modelName: 'User',
+            action: 'findUnique',
+            query: { arguments: { where: { id: '1' }, rowLock }, selection: { $scalars: true } },
+          },
+          paramGraph,
+        )
+
+      const update = shape('update')
+      expect(update.parameterizedQuery.query.arguments).toMatchObject({ rowLock: 'update' })
+      expect(update.placeholderValues).toEqual({ '%1': '1' })
+      expect(JSON.stringify(update.parameterizedQuery)).not.toBe(JSON.stringify(shape('share').parameterizedQuery))
+    })
   })
 
   describe('tagged scalar values', () => {
