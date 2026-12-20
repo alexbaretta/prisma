@@ -528,16 +528,16 @@ testMatrix.setupTestSuite(
 
         // Raw SQL sweep (I-2).
         test('months offsets render as PostgreSQL interval arithmetic, months before seconds', async () => {
-          const [row] = await prisma.$queryRaw<{ ok: boolean; ordered: boolean; t: Date; m: Date }[]>`
+          const [row] = await prisma.$queryRaw<{ ok: boolean; ordered: boolean; t: Date; m: string }[]>`
             SELECT ${Prisma.transactionTime().minusMonths(3)} = now() - INTERVAL '3 months' AS "ok",
               ${Prisma.transactionTime().minusSeconds(1).minusMonths(1)}
                 = ${Prisma.transactionTime().minusMonths(1).minusSeconds(1)} AS "ordered",
-              ('2026-03-31 00:00:00+00'::timestamptz + make_interval(months => -1)) AS "m",
+              ('2026-03-31 00:00:00'::timestamp + make_interval(months => -1))::text AS "m",
               now() AS "t"`
           expect(row.ok).toBe(true)
           expect(row.ordered).toBe(true)
-          // Month-end clamping is PostgreSQL's.
-          expect(row.m.toISOString()).toBe('2026-02-28T00:00:00.000Z')
+          // Month-end clamping is PostgreSQL's (a timestamp without zone, so the session's time zone plays no part).
+          expect(row.m).toBe('2026-02-28 00:00:00')
         })
 
         test('a raw write in a WITH statement and a raw window ranking compare with the statement time', async () => {

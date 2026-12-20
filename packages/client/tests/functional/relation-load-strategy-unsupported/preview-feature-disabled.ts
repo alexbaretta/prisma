@@ -16,28 +16,26 @@ testMatrix.setupTestSuite(({ provider }, _suiteMeta, _clientMeta, cliMeta) => {
           relationLoadStrategy: 'query',
         }),
       ).rejects.toMatchPrismaErrorInlineSnapshot(`
-          "
-          Invalid \`prisma.user.findMany()\` invocation in
-          /client/tests/functional/relation-load-strategy-unsupported/preview-feature-disabled.ts:0:0
+        "
+        Invalid \`prisma.user.findMany()\` invocation in
+        /client/tests/functional/relation-load-strategy-unsupported/preview-feature-disabled.ts:0:0
 
-            XX describeIf(relationJoinsDisabled)('relationLoadStrategy with no relationJoins preview feature', () => {
-            XX   test('findMany', async () => {
-            XX     await expect(
-          → XX       prisma.user.findMany({
-                       relationLoadStrategy: "query",
-                       ~~~~~~~~~~~~~~~~~~~~
-                     ? where?: UserWhereInput,
-                     ? orderBy?: UserOrderByWithRelationInput[] | UserOrderByWithRelationInput,
-                     ? cursor?: UserWhereUniqueInput,
-                     ? take?: Int,
-                     ? skip?: Int,
-                     ? distinct?: UserScalarFieldEnum | UserScalarFieldEnum[],
-                     ? keysetAfter?: Json[],
-                     ? orStrategy?: UserOrStrategyInput
-                     })
+          XX describeIf(relationJoinsDisabled)('relationLoadStrategy with no relationJoins preview feature', () => {
+          XX   testIf(provider !== Providers.POSTGRESQL)('findMany', async () => {
+          XX     await expect(
+        → XX       prisma.user.findMany({
+                     relationLoadStrategy: "query",
+                     ~~~~~~~~~~~~~~~~~~~~
+                   ? where?: UserWhereInput,
+                   ? orderBy?: UserOrderByWithRelationInput[] | UserOrderByWithRelationInput,
+                   ? cursor?: UserWhereUniqueInput,
+                   ? take?: Int,
+                   ? skip?: Int,
+                   ? distinct?: UserScalarFieldEnum | UserScalarFieldEnum[]
+                   })
 
-          Unknown argument \`relationLoadStrategy\`. Available options are marked with ?."
-        `)
+        Unknown argument \`relationLoadStrategy\`. Available options are marked with ?."
+      `)
     })
 
     testIf(provider === Providers.POSTGRESQL)('findMany (postgresql: rowLock is listed)', async () => {
@@ -46,7 +44,30 @@ testMatrix.setupTestSuite(({ provider }, _suiteMeta, _clientMeta, cliMeta) => {
           // @ts-expect-error
           relationLoadStrategy: 'query',
         }),
-      ).rejects.toMatchPrismaErrorInlineSnapshot()
+      ).rejects.toMatchPrismaErrorInlineSnapshot(`
+        "
+        Invalid \`prisma.user.findMany()\` invocation in
+        /client/tests/functional/relation-load-strategy-unsupported/preview-feature-disabled.ts:0:0
+
+          XX 
+          XX testIf(provider === Providers.POSTGRESQL)('findMany (postgresql: rowLock is listed)', async () => {
+          XX   await expect(
+        → XX     prisma.user.findMany({
+                   relationLoadStrategy: "query",
+                   ~~~~~~~~~~~~~~~~~~~~
+                 ? where?: UserWhereInput,
+                 ? orderBy?: UserOrderByWithRelationInput[] | UserOrderByWithRelationInput,
+                 ? cursor?: UserWhereUniqueInput,
+                 ? take?: Int,
+                 ? skip?: Int,
+                 ? distinct?: UserScalarFieldEnum | UserScalarFieldEnum[],
+                 ? keysetAfter?: Json[],
+                 ? orStrategy?: UserOrStrategyInput,
+                 ? rowLock?: RowLockMode
+                 })
+
+        Unknown argument \`relationLoadStrategy\`. Available options are marked with ?."
+      `)
     })
 
     testIf(provider !== Providers.POSTGRESQL)('findFirst', async () => {
@@ -59,28 +80,28 @@ testMatrix.setupTestSuite(({ provider }, _suiteMeta, _clientMeta, cliMeta) => {
           },
         }),
       ).rejects.toMatchPrismaErrorInlineSnapshot(`
-          "
-          Invalid \`prisma.user.findFirst()\` invocation in
-          /client/tests/functional/relation-load-strategy-unsupported/preview-feature-disabled.ts:0:0
+        "
+        Invalid \`prisma.user.findFirst()\` invocation in
+        /client/tests/functional/relation-load-strategy-unsupported/preview-feature-disabled.ts:0:0
 
-            XX 
-            XX test('findFirst', async () => {
-            XX   await expect(
-          → XX     prisma.user.findFirst({
-                     relationLoadStrategy: "query",
-                     ~~~~~~~~~~~~~~~~~~~~
-                     where: {
-                       login: "user"
-                     },
-                   ? orderBy?: UserOrderByWithRelationInput[] | UserOrderByWithRelationInput,
-                   ? cursor?: UserWhereUniqueInput,
-                   ? take?: Int,
-                   ? skip?: Int,
-                   ? distinct?: UserScalarFieldEnum | UserScalarFieldEnum[]
-                   })
+          XX 
+          XX testIf(provider !== Providers.POSTGRESQL)('findFirst', async () => {
+          XX   await expect(
+        → XX     prisma.user.findFirst({
+                   relationLoadStrategy: "query",
+                   ~~~~~~~~~~~~~~~~~~~~
+                   where: {
+                     login: "user"
+                   },
+                 ? orderBy?: UserOrderByWithRelationInput[] | UserOrderByWithRelationInput,
+                 ? cursor?: UserWhereUniqueInput,
+                 ? take?: Int,
+                 ? skip?: Int,
+                 ? distinct?: UserScalarFieldEnum | UserScalarFieldEnum[]
+                 })
 
-          Unknown argument \`relationLoadStrategy\`. Available options are marked with ?."
-        `)
+        Unknown argument \`relationLoadStrategy\`. Available options are marked with ?."
+      `)
     })
 
     testIf(provider === Providers.POSTGRESQL)('findFirst (postgresql: rowLock is listed)', async () => {
@@ -92,7 +113,30 @@ testMatrix.setupTestSuite(({ provider }, _suiteMeta, _clientMeta, cliMeta) => {
             login: 'user',
           },
         }),
-      ).rejects.toMatchPrismaErrorInlineSnapshot()
+      ).rejects.toMatchPrismaErrorInlineSnapshot(`
+        "
+        Invalid \`prisma.user.findFirst()\` invocation in
+        /client/tests/functional/relation-load-strategy-unsupported/preview-feature-disabled.ts:0:0
+
+          XX 
+          XX testIf(provider === Providers.POSTGRESQL)('findFirst (postgresql: rowLock is listed)', async () => {
+          XX   await expect(
+        → XX     prisma.user.findFirst({
+                    relationLoadStrategy: "query",
+                    ~~~~~~~~~~~~~~~~~~~~
+                    where: {
+                      login: "user"
+                    },
+                  ? orderBy?: UserOrderByWithRelationInput[] | UserOrderByWithRelationInput,
+                  ? cursor?: UserWhereUniqueInput,
+                  ? take?: Int,
+                  ? skip?: Int,
+                  ? distinct?: UserScalarFieldEnum | UserScalarFieldEnum[],
+                  ? rowLock?: RowLockMode
+                  })
+
+        Unknown argument \`relationLoadStrategy\`. Available options are marked with ?."
+      `)
     })
 
     testIf(provider !== Providers.POSTGRESQL)('findFirstOrThrow', async () => {
@@ -105,28 +149,28 @@ testMatrix.setupTestSuite(({ provider }, _suiteMeta, _clientMeta, cliMeta) => {
           },
         }),
       ).rejects.toMatchPrismaErrorInlineSnapshot(`
-          "
-          Invalid \`prisma.user.findFirstOrThrow()\` invocation in
-          /client/tests/functional/relation-load-strategy-unsupported/preview-feature-disabled.ts:0:0
+        "
+        Invalid \`prisma.user.findFirstOrThrow()\` invocation in
+        /client/tests/functional/relation-load-strategy-unsupported/preview-feature-disabled.ts:0:0
 
-            XX 
-            XX test('findFirstOrThrow', async () => {
-            XX   await expect(
-          → XX     prisma.user.findFirstOrThrow({
-                     relationLoadStrategy: "query",
-                     ~~~~~~~~~~~~~~~~~~~~
-                     where: {
-                       login: "user"
-                     },
-                   ? orderBy?: UserOrderByWithRelationInput[] | UserOrderByWithRelationInput,
-                   ? cursor?: UserWhereUniqueInput,
-                   ? take?: Int,
-                   ? skip?: Int,
-                   ? distinct?: UserScalarFieldEnum | UserScalarFieldEnum[]
-                   })
+          XX 
+          XX testIf(provider !== Providers.POSTGRESQL)('findFirstOrThrow', async () => {
+          XX   await expect(
+        → XX     prisma.user.findFirstOrThrow({
+                    relationLoadStrategy: "query",
+                    ~~~~~~~~~~~~~~~~~~~~
+                    where: {
+                      login: "user"
+                    },
+                  ? orderBy?: UserOrderByWithRelationInput[] | UserOrderByWithRelationInput,
+                  ? cursor?: UserWhereUniqueInput,
+                  ? take?: Int,
+                  ? skip?: Int,
+                  ? distinct?: UserScalarFieldEnum | UserScalarFieldEnum[]
+                  })
 
-          Unknown argument \`relationLoadStrategy\`. Available options are marked with ?."
-        `)
+        Unknown argument \`relationLoadStrategy\`. Available options are marked with ?."
+      `)
     })
 
     testIf(provider === Providers.POSTGRESQL)('findFirstOrThrow (postgresql: rowLock is listed)', async () => {
@@ -138,7 +182,30 @@ testMatrix.setupTestSuite(({ provider }, _suiteMeta, _clientMeta, cliMeta) => {
             login: 'user',
           },
         }),
-      ).rejects.toMatchPrismaErrorInlineSnapshot()
+      ).rejects.toMatchPrismaErrorInlineSnapshot(`
+        "
+        Invalid \`prisma.user.findFirstOrThrow()\` invocation in
+        /client/tests/functional/relation-load-strategy-unsupported/preview-feature-disabled.ts:0:0
+
+          XX 
+          XX testIf(provider === Providers.POSTGRESQL)('findFirstOrThrow (postgresql: rowLock is listed)', async () => {
+          XX   await expect(
+        → XX     prisma.user.findFirstOrThrow({
+                    relationLoadStrategy: "query",
+                    ~~~~~~~~~~~~~~~~~~~~
+                    where: {
+                      login: "user"
+                    },
+                  ? orderBy?: UserOrderByWithRelationInput[] | UserOrderByWithRelationInput,
+                  ? cursor?: UserWhereUniqueInput,
+                  ? take?: Int,
+                  ? skip?: Int,
+                  ? distinct?: UserScalarFieldEnum | UserScalarFieldEnum[],
+                  ? rowLock?: RowLockMode
+                  })
+
+        Unknown argument \`relationLoadStrategy\`. Available options are marked with ?."
+      `)
     })
 
     testIf(provider !== Providers.POSTGRESQL)('findUnique', async () => {
@@ -151,23 +218,23 @@ testMatrix.setupTestSuite(({ provider }, _suiteMeta, _clientMeta, cliMeta) => {
           },
         }),
       ).rejects.toMatchPrismaErrorInlineSnapshot(`
-          "
-          Invalid \`prisma.user.findUnique()\` invocation in
-          /client/tests/functional/relation-load-strategy-unsupported/preview-feature-disabled.ts:0:0
+        "
+        Invalid \`prisma.user.findUnique()\` invocation in
+        /client/tests/functional/relation-load-strategy-unsupported/preview-feature-disabled.ts:0:0
 
-            XX 
-            XX test('findUnique', async () => {
-            XX   await expect(
-          → XX     prisma.user.findUnique({
-                      relationLoadStrategy: "query",
-                      ~~~~~~~~~~~~~~~~~~~~
-                      where: {
-                        login: "user"
-                      }
-                    })
+          XX 
+          XX testIf(provider !== Providers.POSTGRESQL)('findUnique', async () => {
+          XX   await expect(
+        → XX     prisma.user.findUnique({
+                    relationLoadStrategy: "query",
+                    ~~~~~~~~~~~~~~~~~~~~
+                    where: {
+                      login: "user"
+                    }
+                  })
 
-          Unknown argument \`relationLoadStrategy\`. Available options are marked with ?."
-        `)
+        Unknown argument \`relationLoadStrategy\`. Available options are marked with ?."
+      `)
     })
 
     testIf(provider === Providers.POSTGRESQL)('findUnique (postgresql: rowLock is listed)', async () => {
@@ -179,7 +246,25 @@ testMatrix.setupTestSuite(({ provider }, _suiteMeta, _clientMeta, cliMeta) => {
             login: 'user',
           },
         }),
-      ).rejects.toMatchPrismaErrorInlineSnapshot()
+      ).rejects.toMatchPrismaErrorInlineSnapshot(`
+        "
+        Invalid \`prisma.user.findUnique()\` invocation in
+        /client/tests/functional/relation-load-strategy-unsupported/preview-feature-disabled.ts:0:0
+
+          XX 
+          XX testIf(provider === Providers.POSTGRESQL)('findUnique (postgresql: rowLock is listed)', async () => {
+          XX   await expect(
+        → XX     prisma.user.findUnique({
+                    relationLoadStrategy: "query",
+                    ~~~~~~~~~~~~~~~~~~~~
+                    where: {
+                      login: "user"
+                    },
+                  ? rowLock?: RowLockMode
+                  })
+
+        Unknown argument \`relationLoadStrategy\`. Available options are marked with ?."
+      `)
     })
 
     testIf(provider !== Providers.POSTGRESQL)('findUniqueOrThrow', async () => {
@@ -192,23 +277,23 @@ testMatrix.setupTestSuite(({ provider }, _suiteMeta, _clientMeta, cliMeta) => {
           },
         }),
       ).rejects.toMatchPrismaErrorInlineSnapshot(`
-          "
-          Invalid \`prisma.user.findUniqueOrThrow()\` invocation in
-          /client/tests/functional/relation-load-strategy-unsupported/preview-feature-disabled.ts:0:0
+        "
+        Invalid \`prisma.user.findUniqueOrThrow()\` invocation in
+        /client/tests/functional/relation-load-strategy-unsupported/preview-feature-disabled.ts:0:0
 
-            XX 
-            XX test('findUniqueOrThrow', async () => {
-            XX   await expect(
-          → XX     prisma.user.findUniqueOrThrow({
-                      relationLoadStrategy: "query",
-                      ~~~~~~~~~~~~~~~~~~~~
-                      where: {
-                        login: "user"
-                      }
-                    })
+          XX 
+          XX testIf(provider !== Providers.POSTGRESQL)('findUniqueOrThrow', async () => {
+          XX   await expect(
+        → XX     prisma.user.findUniqueOrThrow({
+                    relationLoadStrategy: "query",
+                    ~~~~~~~~~~~~~~~~~~~~
+                    where: {
+                      login: "user"
+                    }
+                  })
 
-          Unknown argument \`relationLoadStrategy\`. Available options are marked with ?."
-        `)
+        Unknown argument \`relationLoadStrategy\`. Available options are marked with ?."
+      `)
     })
 
     testIf(provider === Providers.POSTGRESQL)('findUniqueOrThrow (postgresql: rowLock is listed)', async () => {
@@ -220,7 +305,25 @@ testMatrix.setupTestSuite(({ provider }, _suiteMeta, _clientMeta, cliMeta) => {
             login: 'user',
           },
         }),
-      ).rejects.toMatchPrismaErrorInlineSnapshot()
+      ).rejects.toMatchPrismaErrorInlineSnapshot(`
+        "
+        Invalid \`prisma.user.findUniqueOrThrow()\` invocation in
+        /client/tests/functional/relation-load-strategy-unsupported/preview-feature-disabled.ts:0:0
+
+          XX 
+          XX testIf(provider === Providers.POSTGRESQL)('findUniqueOrThrow (postgresql: rowLock is listed)', async () => {
+          XX   await expect(
+        → XX     prisma.user.findUniqueOrThrow({
+                    relationLoadStrategy: "query",
+                    ~~~~~~~~~~~~~~~~~~~~
+                    where: {
+                      login: "user"
+                    },
+                  ? rowLock?: RowLockMode
+                  })
+
+        Unknown argument \`relationLoadStrategy\`. Available options are marked with ?."
+      `)
     })
 
     test('create', async () => {
